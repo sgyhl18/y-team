@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_HOME="$(cd "${SCRIPT_DIR}/.." && pwd)"
+JAR_PATH="${APP_HOME}/lib/health-archive.jar"
+CONFIG_PATH="${APP_HOME}/config/application.yml"
+
+if [[ ! -f "${JAR_PATH}" ]]; then
+  echo "Missing jar: ${JAR_PATH}" >&2
+  exit 1
+fi
+
+if [[ ! -f "${CONFIG_PATH}" ]]; then
+  echo "Missing config: ${CONFIG_PATH}" >&2
+  exit 1
+fi
+
+exec java \
+  -Dspring.config.additional-location="file:${CONFIG_PATH}" \
+  -jar "${JAR_PATH}"

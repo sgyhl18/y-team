@@ -1,0 +1,116 @@
+{
+  "_meta": {
+    "purpose": "E2E 断言基线 — persona 关键业务字段的期望值。字段不匹配即记入 bug-report。",
+    "sources": [
+      "frontend/rules/01-hgi-h-score.md (H 分分布 persona 表)",
+      "frontend/rules/02-hgi-p-score.md (P 分 persona 表)",
+      "frontend/rules/03-hgi-r-score.md (R 分层与 rCoeff)",
+      "frontend/rules/04-population-stratification.md (L0~L5 主层级)",
+      "frontend/rules/07-pathway-tasks.md (PathwayCode)",
+      "frontend/rules/08-caregap-engine.md (GapCode 命名)",
+      "backend/src/main/resources/db/migration/V25/V46/V49 (真实 seed gap/pathway codes)"
+    ],
+    "tolerance_note": "H/P 分允许 ±10 浮动；CareGap/Pathway 列表按 must_contain 语义断言（子串存在）；rTier/layerCode 硬等值。",
+    "assertion_tiers": {
+      "hard": "BUG — 偏差代表系统性错误，必须修复后才能合并。caregaps_must_contain / pathways_must_contain / features_true / features_false / HTTP 2xx / 字段存在性",
+      "soft": "WARN — 业务期望值/评分区间，受架构债/数据密度影响，记录但不阻断。hgi_score / rCoeff / stratification.rTier(业务值) / ltc / kpi 积分预期"
+    }
+  },
+
+  "li_father": {
+    "persona_key": "li_father",
+    "display_name": "李大爷",
+    "age_group": "ag4",
+    "diseases": ["STROKE_SEQUELAE", "HYPERTENSION"],
+    "stratification": {
+      "_tier": "soft",
+      "rTier": "R3",
+      "rCoeff": 0.94,
+      "mainLayer": "L5",
+      "note": "R3 强制来自 is_high_risk_disease=1 (CVD 硬性覆盖)；mainLayer 当前 L5 FUNCTION_CARE_NEED 由规则引擎按 LTC_CERTIFIED 判定（StratificationEngine 第 102-107 行 L5 优先级压过 L3，是 P7 架构债）。芹芹 2026-04-17 迁移原则：双轴重构完成前接受 L5 输出，UI 层应显示为 'L3 慢病控制差 + LTC_ELIGIBLE tag'。本 ledger 暂对齐系统实时输出。"
+    },
+    "hgi_score": {
+      "_tier": "soft",
+      "h_expected": 55,
+      "h_range": [45, 65],
+      "p_expected": 60,
+      "p_range": [50, 70],
+      "hgi_expected_min": 25,
+      "hgi_expected_max": 50,
+      "note": "H=55/P=60/F≈0.88/r=0.94 → HGI≈100*0.55*0.60*0.88*0.94 ≈ 27"
+    },
+    "caregaps_must_contain": [
+      "HTN_BP_MEAS_Q3",
+      "HTN_BP_CTRL",
+      "HTN_ANTIHYP_ADHERE"
+    ],
+    "caregaps_may_contain": [
+      "STROKE",
+      "PW_STROKE_MAINTENANCE",
+      "EP_POST_DISCHARGE_30D",
+      "POST_ACS_LIPID_RECHECK_4_8W"
+    ],
+    "pathways_must_contain": [
+      "PW_STROKE",
+      "PW_HTN"
+    ],
+    "ltc": {
+      "eligible": true,
+      "severity_min": "M2",
+      "note": "脑卒中后遗症 + 老年 → 长护险评估应过筛"
+    },
+    "kpi": {
+      "doctor_referral_points_min": 1,
+      "caregiver_visit_points_min": 1,
+      "note": "发起一次转诊 + 一次上门服务，两端各增加 1+ 分"
+    }
+  },
+
+  "li_mother": {
+    "persona_key": "li_mother",
+    "display_name": "王大妈",
+    "age_group": "ag3",
+    "diseases": ["T2DM", "HYPERTENSION"],
+    "stratification": {
+      "_tier": "soft",
+      "rTier": "R2",
+      "rCoeff": 0.97,
+      "mainLayer": "L3",
+      "note": "R2 按 pred_cost 高于均值；mainLayer L3 由规则引擎按慢病控制差判定（2026-04-17 波 2 第二轮 CFE 2+1 口径落地后 CBVD_SEQUELAE/DM_UNCONTROLLED 触发 UNSTABLE_CODES → L3）。按 P7 双轴原则接受此判定。"
+    },
+    "hgi_score": {
+      "_tier": "soft",
+      "h_expected": 70,
+      "h_range": [60, 80],
+      "p_expected": 74,
+      "p_range": [64, 84],
+      "hgi_expected_min": 40,
+      "hgi_expected_max": 70,
+      "note": "H=70/P=74/F≈0.93/r=0.97 → HGI≈100*0.70*0.74*0.93*0.97 ≈ 47"
+    },
+    "caregaps_must_contain": [
+      "DM_HBA1C_Q3",
+      "DM_LDL_CTRL",
+      "HTN_BP_MEAS_Q3",
+      "DM_EYE_EXAM",
+      "DM_FOOT_EXAM"
+    ],
+    "caregaps_may_contain": [
+      "DM_FOOT_EXAM",
+      "DM_EYE_EXAM",
+      "DM_MED_ADHERE",
+      "BP_CONTROL_DM"
+    ],
+    "pathways_must_contain": [
+      "PW_DM",
+      "PW_HTN"
+    ],
+    "insurance_rec_must_contain": [
+      "糖尿病"
+    ],
+    "kpi": {
+      "doctor_referral_points_min": 1,
+      "note": "发起一次 HbA1c 检查流转应加 1+ 分"
+    }
+  }
+}

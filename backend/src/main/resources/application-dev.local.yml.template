@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    password: your-mysql-password-here
+
+hgi:
+  jwt:
+    secret: your-32-char-or-longer-dev-jwt-secret
+  cors:
+    allowed-origin-patterns: http://localhost:*,http://127.0.0.1:*
+
+summary:
+  narrative:
+    provider: template
+
+anthropic:
+  api-key: your-key-here
+  base-url: https://api.anthropic.com

@@ -1,0 +1,248 @@
+@startuml 护理计划创建与服务执行流程
+
+skinparam maxMessageSize 150
+skinparam BoxPadding 10
+
+title 护理计划创建与服务执行流程
+
+actor "评估员" as assessor
+actor "护理专员" as ltc_specialist
+actor "虚拟团队管理员" as team_admin
+actor "照护师" as caregiver
+actor "参保人家属" as family
+participant "管理端" as admin
+participant "护理计划服务" as plan_svc
+participant "规则引擎" as rule_svc
+participant "虚拟团队服务" as team_svc
+participant "订单服务" as order_svc
+participant "履约监控服务" as fulfill_svc
+participant "通知服务" as notify_svc
+participant "GPS服务" as gps_api
+database "数据库" as db
+
+' === 护理计划创建 ===
+assessor -> admin: 1. 评估完成，生成护理方案草稿
+activate admin
+admin -> plan_svc: 2. POST /ltc/care-plans/from-assessment
+activate plan_svc
+
+plan_svc -> rule_svc: 3. 触发R等级约束检查
+activate rule_svc
+rule_svc -> db: 4. 查询用户风险等级(R0/R1/R2)
+rule_svc -> rule_svc: 5. 执行R等级约束规则\n(R_LEVEL_CONSTRAINTS)
+rule_svc --> plan_svc: 6. 返回约束条件\n(R0: 禁止上门\nR1: 限制上门\nR2: 正常)
+deactivate rule_svc
+
+plan_svc -> db: 7. 查询服务项目库\n(S001-S036)
+plan_svc -> db: 8. 查询SOP模板库
+plan_svc -> plan_svc: 9. 根据等级+需求\n生成护理方案草案\n(status: DRAFT)
+
+plan_svc -> team_svc: 10. 智能匹配虚拟团队
+activate team_svc
+team_svc -> db: 11. 查询可用照护师\n(基于技能、地域、负荷)
+team_svc -> team_svc: 12. 计算匹配评分\n(优先级: 技能匹配>地域>负荷)
+team_svc -> db: 13. 生成虚拟团队草案\n(status: DRAFT)
+team_svc --> plan_svc: 14. 返回推荐团队
+deactivate team_svc
+
+plan_svc -> db: 15. 保存护理方案\n(包含服务项目、SOP、虚拟团队)
+plan_svc --> admin: 16. 返回护理方案ID
+deactivate plan_svc
+admin --> assessor: 17. 显示护理方案已生成
+deactivate admin
+
+' === 护理方案审核 ===
+ltc_specialist -> admin: 18. 审核护理方案
+activate admin
+admin -> plan_svc: 19. GET /ltc/care-plans/{id}
+activate plan_svc
+plan_svc --> admin: 20. 返回护理方案详情\n(R等级约束提示)
+deactivate plan_svc
+admin --> ltc_specialist: 21. 显示方案详情+约束提示
+deactivate admin
+
+ltc_specialist -> admin: 22. 调整方案并确认
+activate admin
+admin -> plan_svc: 23. POST /ltc/care-plans/{id}/approve
+activate plan_svc
+
+plan_svc -> db: 24. 更新方案状态为 APPROVED
+plan_svc -> notify_svc: 25. 发送方案审核通知
+activate notify_svc
+notify_svc --> family: 26. SMS: 护理方案待确认
+deactivate notify_svc
+
+plan_svc --> admin: 27. 返回审核成功
+deactivate plan_svc
+admin --> ltc_specialist: 28. 显示审核成功
+deactivate admin
+
+' === 家属确认 ===
+family -> admin: 29. 查看护理方案
+activate admin
+admin -> plan_svc: 30. GET /ltc/care-plans/{id}/family-view
+activate plan_svc
+plan_svc --> admin: 31. 返回家属视角方案\n(简化版)
+deactivate plan_svc
+admin --> family: 32. 显示护理方案
+deactivate admin
+
+family -> admin: 33. 确认护理方案
+activate admin
+admin -> plan_svc: 34. POST /ltc/care-plans/{id}/family-confirm
+activate plan_svc
+plan_svc -> db: 35. 更新状态为 CONFIRMED
+plan_svc -> order_svc: 36. 触发订单生成
+activate order_svc
+order_svc -> db: 37. 根据方案生成周期订单\n(月度/周度)
+order_svc -> team_svc: 38. 分配订单到虚拟团队
+activate team_svc
+team_svc -> db: 39. 更新团队成员任务分配
+team_svc --> order_svc: 40. 返回分配结果
+deactivate team_svc
+order_svc -> db: 41. 保存订单\n(status: PENDING_DISPATCH)
+order_svc --> plan_svc: 42. 订单生成完成
+deactivate order_svc
+plan_svc -> notify_svc: 43. 发送确认成功通知
+activate notify_svc
+notify_svc --> caregiver: 44. SMS: 新订单待接单
+deactivate notify_svc
+plan_svc --> admin: 45. 返回确认成功
+deactivate plan_svc
+admin --> family: 46. 显示确认成功
+deactivate admin
+
+' === 虚拟团队组建 ===
+team_admin -> admin: 47. 查看待组建团队
+activate admin
+admin -> team_svc: 48. GET /ltc/virtual-teams?status=DRAFT
+activate team_svc
+team_svc --> admin: 49. 返回草案团队列表
+admin --> team_admin: 50. 显示待组建团队
+deactivate admin
+
+team_admin -> admin: 51. 组建虚拟团队
+activate admin
+admin -> team_svc: 52. POST /ltc/virtual-teams/{id}/activate
+activate team_svc
+team_svc -> db: 53. 更新团队状态为 ACTIVE\n锁定团队成员
+team_svc -> db: 54. 创建团队成员角色\n(主责/备份/专科)
+team_svc -> notify_svc: 55. 发送团队组建通知
+activate notify_svc
+notify_svc --> caregiver: 56. SMS: 加入虚拟团队
+deactivate notify_svc
+team_svc --> admin: 57. 返回组建成功
+deactivate team_svc
+admin --> team_admin: 58. 显示组建成功
+deactivate admin
+
+' === 订单派单 ===
+ltc_specialist -> admin: 59. 查看待派单订单
+activate admin
+admin -> order_svc: 60. GET /ltc/orders?status=PENDING_DISPATCH
+activate order_svc
+order_svc --> admin: 61. 返回待派单订单
+deactivate order_svc
+admin --> ltc_specialist: 62. 显示待派单订单
+deactivate admin
+
+ltc_specialist -> admin: 63. 手动派单/批量派单
+activate admin
+admin -> order_svc: 64. POST /ltc/orders/dispatch
+activate order_svc
+order_svc -> db: 65. 分配订单给具体照护师\n(status: ASSIGNED)
+order_svc -> notify_svc: 66. 发送派单通知
+activate notify_svc
+notify_svc --> caregiver: 67. SMS: 订单已分配
+deactivate notify_svc
+order_svc --> admin: 68. 返回派单成功
+deactivate order_svc
+admin --> ltc_specialist: 69. 显示派单成功
+deactivate admin
+
+' === 照护师接单与服务执行 ===
+caregiver -> admin: 70. 查看今日任务
+activate admin
+admin -> order_svc: 71. GET /ltc/caregiver/today
+activate order_svc
+order_svc -> fulfill_svc: 72. 查询履约状态
+activate fulfill_svc
+fulfill_svc -> db: 73. 查询今日订单\n(GPS签到、签退状态)
+fulfill_svc --> order_svc: 74. 返回今日订单+履约状态
+deactivate fulfill_svc
+order_svc --> admin: 75. 返回今日任务列表
+deactivate order_svc
+admin --> caregiver: 76. 显示今日任务\n(签到状态、时间安排)
+deactivate admin
+
+caregiver -> admin: 77. 接单
+activate admin
+admin -> order_svc: 78. POST /ltc/orders/{id}/accept
+activate order_svc
+order_svc -> db: 79. 更新状态为 ACCEPTED\n锁定订单
+order_svc --> admin: 80. 返回接单成功
+deactivate order_svc
+admin --> caregiver: 81. 显示接单成功
+deactivate admin
+
+caregiver -> admin: 82. GPS签到
+activate admin
+admin -> fulfill_svc: 83. POST /ltc/fulfillment/check-in
+activate fulfill_svc
+fulfill_svc -> gps_api: 84. 获取GPS坐标
+activate gps_api
+gps_api --> fulfill_svc: 85. 返回经纬度
+deactivate gps_api
+fulfill_svc -> fulfill_svc: 86. 验证位置精度\n(<50m为合格)
+fulfill_svc -> db: 87. 记录签到信息\n(时间、位置、照片)
+fulfill_svc -> db: 88. 更新订单状态为 IN_PROGRESS
+fulfill_svc --> admin: 89. 返回签到成功
+deactivate fulfill_svc
+admin --> caregiver: 90. 显示签到成功\n开始服务执行
+deactivate admin
+
+caregiver -> admin: 91. 执行服务项目\n(生活照料/临床护理/康复)
+activate admin
+admin -> fulfill_svc: 92. POST /ltc/fulfillment/service-items
+activate fulfill_svc
+fulfill_svc -> db: 93. 加载SOP步骤\n(SOP模板)
+fulfill_svc -> db: 94. 记录服务执行\n(勾选SOP步骤、体征数据、照片)
+fulfill_svc -> rule_svc: 95. 触发异常检测
+activate rule_svc
+rule_svc -> rule_svc: 96. AI分析体征数据\n(血压异常等)
+rule_svc -> notify_svc: 97. 发现异常发送告警
+activate notify_svc
+notify_svc --> ltc_specialist: 98. SMS: 体征异常告警
+deactivate notify_svc
+rule_svc --> fulfill_svc: 99. 返回异常检测结果
+deactivate rule_svc
+fulfill_svc --> admin: 100. 返回服务记录
+deactivate fulfill_svc
+admin --> caregiver: 101. 显示服务记录完成
+deactivate admin
+
+caregiver -> admin: 102. GPS签退
+activate admin
+admin -> fulfill_svc: 103. POST /ltc/fulfillment/check-out
+activate fulfill_svc
+fulfill_svc -> gps_api: 104. 获取GPS坐标
+activate gps_api
+gps_api --> fulfill_svc: 105. 返回经纬度
+deactivate gps_api
+fulfill_svc -> db: 106. 记录签退信息\n(时间、位置、服务时长)
+fulfill_svc -> db: 107. 更新订单状态为 PENDING_REVIEW
+fulfill_svc -> db: 108. 上传服务证据\n(照片、录音、GPS轨迹)
+fulfill_svc --> admin: 109. 返回签退成功
+deactivate fulfill_svc
+admin --> caregiver: 110. 显示签退成功\n等待质控审核
+deactivate admin
+
+note right of rule_svc
+  AI异常检测规则:
+  - 血压收缩压 >= 140: 高危
+  - 血压舒张压 >= 90: 高危
+  - 血糖空腹 >= 7.0: 高危
+  - 触发实时告警给专员
+end note
+
+@enduml

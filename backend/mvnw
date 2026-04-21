@@ -1,0 +1,31 @@
+#!/bin/sh
+# Maven Wrapper startup script
+
+# Determine JAVA_HOME if not set
+if [ -z "$JAVA_HOME" ]; then
+  JAVA_HOME_CANDIDATES="$(dirname $(dirname $(readlink -f $(which java) 2>/dev/null) 2>/dev/null) 2>/dev/null)"
+  if [ -n "$JAVA_HOME_CANDIDATES" ] && [ -x "$JAVA_HOME_CANDIDATES/bin/java" ]; then
+    JAVA_HOME="$JAVA_HOME_CANDIDATES"
+  fi
+fi
+
+MAVEN_WRAPPER_JAR=".mvn/wrapper/maven-wrapper.jar"
+MAVEN_WRAPPER_PROPERTIES=".mvn/wrapper/maven-wrapper.properties"
+
+# Download maven-wrapper.jar if not present
+if [ ! -f "$MAVEN_WRAPPER_JAR" ]; then
+  WRAPPER_URL=$(grep wrapperUrl "$MAVEN_WRAPPER_PROPERTIES" | cut -d= -f2-)
+  echo "Downloading maven-wrapper.jar from: $WRAPPER_URL"
+  if command -v curl > /dev/null; then
+    curl -fsSL -o "$MAVEN_WRAPPER_JAR" "$WRAPPER_URL" || {
+      echo "Error downloading maven-wrapper.jar"
+      exit 1
+    }
+  fi
+fi
+
+exec "$JAVA_HOME/bin/java" \
+  -classpath "$MAVEN_WRAPPER_JAR" \
+  org.apache.maven.wrapper.MavenWrapperMain \
+  -f pom.xml \
+  "$@"

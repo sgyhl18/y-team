@@ -1,0 +1,240 @@
+{
+  "_meta": {
+    "version": "v2",
+    "date": "2026-04-17",
+    "spec_doc": "Backlog/codex-tasks/s53-production-persona-coverage-spec.md",
+    "purpose": "多 persona 验证脚本（Backlog/e2e/99-multi-persona-matrix.sh）的机器读断言源。任何 persona 跑出偏差 → 自动报 BUG。",
+    "diff_rules": {
+      "populationLayer": "精确等值（unless exact=null then in allowed[])",
+      "riskLevel": "在 allowed 列表中",
+      "gap_count": "在 [min, max] 范围内",
+      "expected_gaps_must": "必须全部出现（AND）",
+      "expected_closed_at_least": "CLOSED 状态实例数 >= 指定值",
+      "expected_not_triggered_prefix": "以这些前缀开头的 gap_code 不应出现",
+      "features_true": "CFE feature truthState 必须 TRUE",
+      "features_false": "CFE feature truthState 必须 FALSE（或 UNKNOWN 也算）",
+      "pdc_per_icd": "按 ICD 独立查 PDC，值在 [min, max] 内（V127 拆桶生效后）"
+    },
+    "base_date_note": "所有时间以 TEST_BASE_DATE=当日 CURRENT_DATE 为基准（migration 应用时刻锚定）"
+  },
+  "personas": {
+    "li_father": {
+      "display_name": "李长护",
+      "disease_profile": ["CBVD", "HTN", "LTC_ELIGIBLE"],
+      "populationLayer": {"exact": null, "allowed": ["L3", "L4", "L5"], "note": "当前实际 L5（P7 架构债），迁移期接受"},
+      "riskLevel_allowed": ["R3"],
+      "gap_count": {"min": 10, "max": 15},
+      "expected_gaps_must": [
+        "HTN_BP_MEAS_Q3", "HTN_BP_CTRL", "HTN_ANTIHYP_ADHERE",
+        "CBVD_ANTIPLATELET_REVIEW", "CBVD_LDL_CONTROL", "CBVD_STATIN_THERAPY", "CBVD_LIPID_ANNUAL"
+      ],
+      "expected_closed_at_least": 3,
+      "pathway_must": ["PW_HTN"],
+      "expected_not_triggered_prefix": ["DM_", "ASTHMA_", "CANCER_", "DIALYSIS_"],
+      "features_true": ["HTN_PRESENT", "CBVD_PRESENT", "STROKE_HISTORY", "HBA1C_RECENT_90D", "LDL_RECENT_180D", "ACUTE_CV_EVENT_180D", "BP_RECENT_30D"],
+      "features_false": ["DM_PRESENT", "ASTHMA_PRESENT", "AF_PRESENT", "MI_HISTORY", "PAD_PRESENT", "ALBUMINURIA_PRESENT", "EGFR_LOW", "DKD_LAB_RISK", "DKD_PRESENT", "DIABETIC_FOOT_PRESENT", "HYPOGLYCEMIA_EVENT_180D"],
+      "pdc_per_icd": {
+        "I10": {"min": 0.70, "max": 0.95, "note": "HTN 桶，V127 拆桶后独立查"}
+      }
+    },
+    "li_mother": {
+      "display_name": "王双控",
+      "disease_profile": ["DM", "HTN"],
+      "populationLayer": {"exact": "L3", "allowed": ["L3"]},
+      "riskLevel_allowed": ["R2"],
+      "gap_count": {"min": 20, "max": 28},
+      "expected_gaps_must": [
+        "DM_HBA1C_Q3", "DM_HBA1C_CTRL", "DM_LDL_CTRL", "DM_FOOT_EXAM", "DM_EYE_EXAM",
+        "HTN_BP_MEAS_Q3", "HTN_BP_CTRL", "DM_BP_CTRL"
+      ],
+      "expected_closed_at_least": 1,
+      "pathway_must": ["PW_DM", "PW_HTN"],
+      "expected_not_triggered_prefix": ["CBVD_", "ASTHMA_", "CANCER_", "DIALYSIS_"],
+      "features_true": ["DM_PRESENT", "HTN_PRESENT", "HBA1C_RECENT_90D", "LDL_RECENT_180D", "ALBUMINURIA_PRESENT", "DKD_LAB_RISK", "DKD_PRESENT", "BP_RECENT_30D"],
+      "features_false": ["CBVD_PRESENT", "ASTHMA_PRESENT", "CANCER_ACTIVE_TREATMENT", "MI_HISTORY", "STROKE_HISTORY", "PAD_PRESENT", "EGFR_LOW", "DIABETIC_FOOT_PRESENT", "HYPOGLYCEMIA_EVENT_180D", "ACUTE_CV_EVENT_180D"],
+      "pdc_per_icd": {
+        "E11": {"min": 0.60, "max": 0.90},
+        "I10": {"min": 0.60, "max": 0.90}
+      }
+    },
+    "bf01_zhou": {
+      "display_name": "周压控",
+      "disease_profile": ["HTN"],
+      "populationLayer": {"exact": "L2", "allowed": ["L2"]},
+      "riskLevel_allowed": ["R1", "R2"],
+      "gap_count": {"min": 5, "max": 10},
+      "expected_gaps_must": [
+        "HTN_BP_MEAS_Q3", "HTN_BP_CTRL", "HTN_ANTIHYP_ADHERE"
+      ],
+      "expected_closed_at_least": 1,
+      "pathway_must": ["PW_HTN"],
+      "expected_not_triggered_prefix": ["DM_", "CBVD_", "CANCER_", "ASTHMA_", "DIALYSIS_"],
+      "features_true": ["HTN_PRESENT", "BP_RECENT_30D"],
+      "features_false": ["DM_PRESENT", "CBVD_PRESENT", "CHD_PRESENT", "MED_ADHERENCE_LOW", "MI_HISTORY", "STROKE_HISTORY", "PAD_PRESENT", "DIABETIC_FOOT_PRESENT", "HYPOGLYCEMIA_EVENT_180D", "ACUTE_CV_EVENT_180D"],
+      "pdc_per_icd": {
+        "I10": {"min": 0.85, "max": 0.95, "note": "高依从性"}
+      }
+    },
+    "bf01_wu": {
+      "display_name": "吴糖控",
+      "disease_profile": ["DM"],
+      "populationLayer": {"exact": "L3", "allowed": ["L3"], "note": "FPG_UNCONTROLLED + MED_ADHERENCE_LOW 双触发进 L3"},
+      "riskLevel_allowed": ["R2"],
+      "gap_count": {"min": 10, "max": 15},
+      "expected_gaps_must": [
+        "DM_HBA1C_Q3", "DM_HBA1C_CTRL", "DM_FOOT_EXAM", "DM_EYE_EXAM", "DM_MED_ADHERE"
+      ],
+      "expected_closed_at_least": 0,
+      "pathway_must": ["PW_DM"],
+      "expected_not_triggered_prefix": ["HTN_", "CBVD_", "CHD_", "ASTHMA_"],
+      "features_true": ["DM_PRESENT", "FPG_UNCONTROLLED", "MED_ADHERENCE_LOW"],
+      "features_false": ["HTN_PRESENT", "FPG_CONTROLLED", "CBVD_PRESENT", "MI_HISTORY", "STROKE_HISTORY", "PAD_PRESENT", "DIABETIC_FOOT_PRESENT", "HYPOGLYCEMIA_EVENT_180D", "ACUTE_CV_EVENT_180D", "BP_RECENT_30D"],
+      "pdc_per_icd": {
+        "E11": {"min": 0.50, "max": 0.65, "note": "低依从性 0.55"}
+      }
+    },
+    "bf01_zhao": {
+      "display_name": "赵冠心",
+      "disease_profile": ["CHD"],
+      "populationLayer": {"exact": null, "allowed": ["L2", "L3", "L4"]},
+      "riskLevel_allowed": ["R2", "R3"],
+      "gap_count": {"min": 5, "max": 10, "note": "CHD单病临床 4 ASCVD + 2 POST_ACS ≈ 6"},
+      "expected_gaps_must": [
+        "ASCVD_ANTIPLATELET_REVIEW", "ASCVD_LDL_CONTROL", "ASCVD_STATIN_THERAPY", "ASCVD_LIPID_ANNUAL"
+      ],
+      "expected_closed_at_least": 3,
+      "pathway_must": ["PW_CHD"],
+      "expected_not_triggered_prefix": ["DM_", "CBVD_", "ASTHMA_", "CANCER_"],
+      "features_true": ["CHD_PRESENT"],
+      "features_false": ["DM_PRESENT", "CBVD_PRESENT", "HTN_PRESENT", "MI_HISTORY", "STROKE_HISTORY", "PAD_PRESENT", "DIABETIC_FOOT_PRESENT", "HYPOGLYCEMIA_EVENT_180D", "ACUTE_CV_EVENT_180D", "BP_RECENT_30D"],
+      "pdc_per_icd": {
+        "I25": {"min": 0.80, "max": 0.95}
+      }
+    },
+    "chen_lipid": {
+      "display_name": "陈一脂",
+      "disease_profile": ["LIPID"],
+      "populationLayer": {"exact": null, "allowed": ["L1", "L2"]},
+      "riskLevel_allowed": ["R0", "R1"],
+      "gap_count": {"min": 3, "max": 7},
+      "expected_gaps_must": [
+        "LIPID_LDL_PRIMARY_PREVENTION", "LIPID_ANNUAL", "LIPID_STATIN_PRIMARY"
+      ],
+      "expected_closed_at_least": 2,
+      "pathway_must": [],
+      "expected_not_triggered_prefix": ["DM_", "CBVD_", "CHD_ANTIPLATELET", "CANCER_"],
+      "features_true": ["DYSLIPIDEMIA_CONFIRMED"],
+      "features_false": ["DM_PRESENT", "HTN_PRESENT", "CHD_PRESENT", "CBVD_PRESENT", "MI_HISTORY", "STROKE_HISTORY", "PAD_PRESENT", "DIABETIC_FOOT_PRESENT", "HYPOGLYCEMIA_EVENT_180D", "ACUTE_CV_EVENT_180D", "BP_RECENT_30D"],
+      "pdc_per_icd": {
+        "E78": {"min": 0.75, "max": 0.90, "note": "高血脂他汀依从"}
+      }
+    },
+    "liu_h3": {
+      "display_name": "刘三高",
+      "disease_profile": ["HTN", "DM", "LIPID"],
+      "populationLayer": {"exact": "L3", "allowed": ["L3"], "note": "MULTIMORBIDITY_HIGH + 部分指标控制差"},
+      "riskLevel_allowed": ["R2"],
+      "gap_count": {"min": 22, "max": 35},
+      "expected_gaps_must": [
+        "DM_HBA1C_Q3", "DM_HBA1C_CTRL", "DM_LDL_CTRL", "DM_FOOT_EXAM",
+        "HTN_BP_MEAS_Q3", "HTN_BP_CTRL", "DM_BP_CTRL"
+      ],
+      "expected_closed_at_least": 2,
+      "pathway_must": ["PW_DM", "PW_HTN"],
+      "expected_not_triggered_prefix": ["CBVD_", "ASTHMA_", "CANCER_", "DIALYSIS_"],
+      "features_true": ["HTN_PRESENT", "DM_PRESENT", "DYSLIPIDEMIA_CONFIRMED", "MULTIMORBIDITY_HIGH", "MED_ADHERENCE_LOW", "BP_RECENT_30D"],
+      "features_false": ["CBVD_PRESENT", "CHD_PRESENT", "MI_HISTORY", "STROKE_HISTORY", "PAD_PRESENT", "DIABETIC_FOOT_PRESENT", "HYPOGLYCEMIA_EVENT_180D", "ACUTE_CV_EVENT_180D"],
+      "pdc_per_icd": {
+        "I10": {"min": 0.65, "max": 0.80},
+        "E11": {"min": 0.60, "max": 0.75},
+        "E78": {"min": 0.55, "max": 0.70}
+      }
+    },
+    "zhao_ascvd": {
+      "display_name": "赵四病",
+      "disease_profile": ["CHD", "HTN", "DM", "LIPID"],
+      "populationLayer": {"exact": null, "allowed": ["L3", "L4"], "note": "L4 视规则定义 —— CVD/PCI 身份算 L4；按当前代码 L3"},
+      "riskLevel_allowed": ["R3"],
+      "gap_count": {"min": 20, "max": 32},
+      "expected_gaps_must": [
+        "ASCVD_ANTIPLATELET_REVIEW", "ASCVD_LDL_CONTROL", "ASCVD_STATIN_THERAPY", "ASCVD_LIPID_ANNUAL",
+        "DM_HBA1C_CTRL", "HTN_BP_CTRL", "DM_BP_CTRL"
+      ],
+      "expected_closed_at_least": 6,
+      "pathway_must": ["PW_CHD", "PW_DM", "PW_HTN"],
+      "expected_not_triggered_prefix": ["CBVD_", "ASTHMA_", "CANCER_", "DIALYSIS_"],
+      "features_true": [
+        "CHD_PRESENT", "HTN_PRESENT", "DM_PRESENT", "DYSLIPIDEMIA_CONFIRMED",
+        "ASCVD_CONFIRMED", "PCI_CABG_HISTORY", "MULTIMORBIDITY_HIGH",
+        "FPG_CONTROLLED", "HTN_CONTROLLED", "BP_RECENT_30D"
+      ],
+      "features_false": ["CBVD_PRESENT", "CANCER_ACTIVE_TREATMENT", "MED_ADHERENCE_LOW", "MI_HISTORY", "STROKE_HISTORY", "PAD_PRESENT", "DIABETIC_FOOT_PRESENT", "HYPOGLYCEMIA_EVENT_180D", "ACUTE_CV_EVENT_180D"],
+      "pdc_per_icd": {
+        "I25": {"min": 0.85, "max": 0.95},
+        "I10": {"min": 0.80, "max": 0.92},
+        "E11": {"min": 0.75, "max": 0.88},
+        "E78": {"min": 0.80, "max": 0.92}
+      }
+    },
+    "li_main": {
+      "display_name": "李健",
+      "disease_profile": [],
+      "populationLayer": {"exact": "L0", "allowed": ["L0"]},
+      "riskLevel_allowed": ["R0"],
+      "gap_count": {"min": 0, "max": 2},
+      "expected_gaps_must": [],
+      "expected_closed_at_least": 0,
+      "pathway_must": [],
+      "expected_not_triggered_prefix": ["DM_", "HTN_", "CBVD_", "CHD_", "CANCER_", "DIALYSIS_", "ASCVD_"],
+      "features_true": [],
+      "features_false": [
+        "DM_PRESENT", "HTN_PRESENT", "CBVD_PRESENT", "CHD_PRESENT",
+        "DYSLIPIDEMIA_CONFIRMED", "MULTIMORBIDITY_HIGH", "ASCVD_CONFIRMED",
+        "STROKE_HISTORY", "MI_HISTORY", "PAD_PRESENT", "AF_PRESENT",
+        "DIABETIC_FOOT_PRESENT", "HYPOGLYCEMIA_EVENT_180D", "ACUTE_CV_EVENT_180D",
+        "DKD_PRESENT", "EGFR_LOW", "ALBUMINURIA_PRESENT"
+      ],
+      "pdc_per_icd": {}
+    },
+    "li_wife": {
+      "display_name": "张安康",
+      "disease_profile": [],
+      "populationLayer": {"exact": "L0", "allowed": ["L0"]},
+      "riskLevel_allowed": ["R0"],
+      "gap_count": {"min": 0, "max": 2},
+      "expected_gaps_must": [],
+      "expected_closed_at_least": 0,
+      "pathway_must": [],
+      "expected_not_triggered_prefix": ["DM_", "HTN_", "CBVD_", "CHD_", "CANCER_", "DIALYSIS_", "ASCVD_"],
+      "features_true": [],
+      "features_false": [
+        "DM_PRESENT", "HTN_PRESENT", "CBVD_PRESENT", "CHD_PRESENT",
+        "DYSLIPIDEMIA_CONFIRMED", "MULTIMORBIDITY_HIGH", "ASCVD_CONFIRMED",
+        "STROKE_HISTORY", "MI_HISTORY", "PAD_PRESENT", "AF_PRESENT",
+        "DIABETIC_FOOT_PRESENT", "HYPOGLYCEMIA_EVENT_180D", "ACUTE_CV_EVENT_180D",
+        "DKD_PRESENT", "EGFR_LOW", "ALBUMINURIA_PRESENT"
+      ],
+      "pdc_per_icd": {}
+    },
+    "li_child": {
+      "display_name": "李小康",
+      "disease_profile": [],
+      "populationLayer": {"exact": "L0", "allowed": ["L0"]},
+      "riskLevel_allowed": ["R0"],
+      "gap_count": {"min": 0, "max": 2},
+      "expected_gaps_must": [],
+      "expected_closed_at_least": 0,
+      "pathway_must": [],
+      "expected_not_triggered_prefix": ["DM_", "HTN_", "CBVD_", "CHD_", "CANCER_", "DIALYSIS_", "ASCVD_"],
+      "features_true": [],
+      "features_false": [
+        "DM_PRESENT", "HTN_PRESENT", "CBVD_PRESENT", "CHD_PRESENT",
+        "DYSLIPIDEMIA_CONFIRMED", "MULTIMORBIDITY_HIGH", "ASCVD_CONFIRMED",
+        "STROKE_HISTORY", "MI_HISTORY", "PAD_PRESENT", "AF_PRESENT",
+        "DIABETIC_FOOT_PRESENT", "HYPOGLYCEMIA_EVENT_180D", "ACUTE_CV_EVENT_180D",
+        "DKD_PRESENT", "EGFR_LOW", "ALBUMINURIA_PRESENT"
+      ],
+      "pdc_per_icd": {}
+    }
+  }
+}

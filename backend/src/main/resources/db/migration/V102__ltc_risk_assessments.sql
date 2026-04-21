@@ -1,0 +1,25 @@
+CREATE TABLE ltc_risk_assessments (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    persona_key VARCHAR(64) NOT NULL,
+    assessment_version INT NOT NULL,
+    fall_score INT NOT NULL,
+    asp_score INT NOT NULL,
+    pu_score INT NOT NULL,
+    clinical_score INT NOT NULL,
+    tube_score INT NOT NULL,
+    social_score INT NOT NULL,
+    ht1_recent_fall BOOLEAN NOT NULL,
+    ht2_heavy_care BOOLEAN NOT NULL,
+    ht3_feeding_tube BOOLEAN NOT NULL,
+    ht4_cognitive_severe BOOLEAN NOT NULL,
+    ht5_aggressive_behavior BOOLEAN NOT NULL,
+    risk_color VARCHAR(8) NOT NULL,
+    base_template_code VARCHAR(32) NOT NULL,
+    addon_rules_json TEXT NULL,
+    assessed_by VARCHAR(64) NOT NULL,
+    assessed_at DATETIME(6) NOT NULL,
+    is_current BOOLEAN NOT NULL DEFAULT TRUE,
+    INDEX idx_lra_persona_current (persona_key, is_current),
+    INDEX idx_lra_persona_version (persona_key, assessment_version)
+);
+

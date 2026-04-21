@@ -1,0 +1,255 @@
+@startuml 事件总线与数据同步流程
+
+skinparam maxMessageSize 150
+skinparam BoxPadding 10
+
+title 事件总线与数据同步流程
+
+actor "用户" as user
+actor "照护师" as caregiver
+actor "长护专员" as ltc_staff
+participant "前端服务" as frontend
+participant "健康服务" as health_svc
+participant "订单服务" as order_svc
+participant "护理计划服务" as plan_svc
+participant "履约服务" as fulfill_svc
+participant "事件总线服务" as event_svc
+participant "通知服务" as notify_svc
+participant "快照调度器" as snapshot_scheduler
+participant "Care Gap引擎" as caregap_svc
+participant "路径引擎" as pathway_svc
+participant "短信服务" as sms_service
+participant "定时调度器" as scheduler
+queue "RabbitMQ" as mq
+database "事件日志表" as event_log_db
+database "MySQL" as mysql
+
+' === 事件发布 ===
+caregiver -> frontend: 1. 完成订单服务执行\n(勾选SOP、记录体征)
+activate frontend
+frontend -> fulfill_svc: 2. POST /ltc/fulfillment/service-items
+activate fulfill_svc
+
+fulfill_svc -> mysql: 3. 保存服务记录\n(签到签退、SOP执行、证据)
+fulfill_svc -> fulfill_svc: 4. 创建领域事件\n(TaskCompletedEvent)
+fulfill_svc -> event_svc: 5. 发布事件到事件总线
+activate event_svc
+
+event_svc -> event_svc: 6. 生成事件ID\n(eventId)
+event_svc -> event_svc: 7. 设置事件时间戳\n(timestamp)
+event_svc -> event_svc: 8. 设置事件类型\n(EVENT_TYPE: TASK_COMPLETED)
+event_svc -> event_svc: 9. 设置事件负载\n(payload: userId, taskId, orderId,\nvitalSigns, serviceItems)
+
+event_svc -> mq: 10. 发送事件到消息队列\n(RoutingKey: task.completed)
+event_svc -> event_log_db: 11. 保存事件日志\n(health_event_logs表)
+event_svc -> mysql: 12. 保存事件快照\n(用于审计追溯)
+
+event_svc --> fulfill_svc: 13. 事件发布成功
+deactivate event_svc
+fulfill_svc --> frontend: 14. 返回服务记录完成
+deactivate fulfill_svc
+frontend --> caregiver: 15. 显示服务记录完成\n(订单状态: IN_PROGRESS)
+deactivate frontend
+
+' === 事件订阅与处理 ===
+mq -> event_svc: 16. 投递事件给订阅者\n(异步)
+
+' === 订阅者1: Care Gap引擎 ===
+event_svc -> caregap_svc: 17. 处理TaskCompletedEvent
+activate caregap_svc
+
+caregap_svc -> caregap_svc: 18. 解析事件负载\n(userId, vitalSigns)
+caregap_svc -> caregap_svc: 19. 提取体征数据\n(血压、血糖等)
+caregap_svc -> caregap_svc: 20. 触发Care Gap规则引擎
+
+caregap_svc -> caregap_svc: 21. 检查Gap关闭条件\n(血压达标、检查完成等)
+caregap_svc -> caregap_svc: 22. 评估Gap状态变化\n(OPEN → CLOSED\nCLOSED → REOPENED)
+
+alt Gap状态变化
+  caregap_svc -> mysql: 23. 更新Care Gap状态\n(care_gaps表)
+  caregap_svc -> caregap_svc: 24. 创建Gap状态变更事件\n(CareGapStatusChangedEvent)
+  caregap_svc -> event_svc: 25. 发布Gap状态变更事件
+  activate event_svc
+  event_svc -> mq: 26. 发送事件到消息队列\n(RoutingKey: caregap.status_changed)
+  event_svc -> event_log_db: 27. 保存事件日志
+  event_svc --> caregap_svc: 28. Gap事件发布成功
+  deactivate event_svc
+end
+
+caregap_svc --> event_svc: 29. TaskCompletedEvent处理完成
+deactivate caregap_svc
+
+' === 订阅者2: 路径引擎 ===
+event_svc -> pathway_svc: 30. 处理TaskCompletedEvent
+activate pathway_svc
+
+pathway_svc -> pathway_svc: 31. 解析事件负载\n(userId, taskId, serviceItems)
+pathway_svc -> mysql: 32. 查询用户健康路径\n(health_pathways表)
+pathway_svc -> pathway_svc: 33. 检查路径阶段完成条件\n(当前阶段任务是否全部完成)
+
+alt 路径阶段完成
+  pathway_svc -> mysql: 34. 更新路径阶段\n(stage: 阶段1 → 阶段2)
+  pathway_svc -> pathway_svc: 35. 触发下一阶段任务生成\n(根据路径配置)
+  pathway_svc -> mysql: 36. 创建新阶段任务\n(health_tasks表)
+  pathway_svc -> pathway_svc: 37. 创建路径阶段变更事件\n(PathwayStageChangedEvent)
+  pathway_svc -> event_svc: 38. 发布路径阶段变更事件
+  activate event_svc
+  event_svc -> mq: 39. 发送事件到消息队列\n(RoutingKey: pathway.stage_changed)
+  event_svc -> event_log_db: 40. 保存事件日志
+  event_svc --> pathway_svc: 41. 路径事件发布成功
+  deactivate event_svc
+end
+
+pathway_svc --> event_svc: 42. TaskCompletedEvent处理完成
+deactivate pathway_svc
+
+' === 订阅者3: 通知服务 ===
+event_svc -> notify_svc: 43. 处理TaskCompletedEvent
+activate notify_svc
+
+notify_svc -> notify_svc: 44. 解析事件负载\n(userId, orderId)
+notify_svc -> notify_svc: 45. 查询通知模板\n(根据事件类型)
+notify_svc -> notify_svc: 46. 生成通知内容\n(填充模板变量)
+
+notify_svc -> notify_svc: 47. 确定通知渠道\n(SMS/APP Push/Email)
+notify_svc -> notify_svc: 48. 确定通知优先级\n(LOW/NORMAL/URGENT)
+
+notify_svc -> sms_service: 49. 发送短信通知
+activate sms_service
+sms_service --> notify_svc: 50. 短信发送成功
+deactivate sms_service
+
+notify_svc -> mysql: 51. 保存通知记录\n(notifications表)
+notify_svc --> event_svc: 52. TaskCompletedEvent处理完成
+deactivate notify_svc
+
+' === 订阅者4: 快照调度器 ===
+event_svc -> snapshot_scheduler: 53. 处理TaskCompletedEvent
+activate snapshot_scheduler
+
+snapshot_scheduler -> snapshot_scheduler: 54. 判断是否需要快照\n(定期快照策略)
+alt 需要快照
+  snapshot_scheduler -> mysql: 55. 查询用户完整数据\n(HGI分数、CareGap状态、路径状态)
+  snapshot_scheduler -> mysql: 56. 查询体征数据\n(血压、血糖等)
+  snapshot_scheduler -> mysql: 57. 查询服务记录\n(订单、任务)
+  snapshot_scheduler -> mysql: 58. 保存特征快照\n(feature_snapshots表)\n(用于规则回放、Agent训练)
+end
+
+snapshot_scheduler --> event_svc: 59. TaskCompletedEvent处理完成
+deactivate snapshot_scheduler
+
+' === 事件处理完成 ===
+event_svc -> mq: 60. 确认消息处理完成\n(ACK)
+event_svc -> mysql: 61. 更新事件处理状态\n(health_event_logs表\nstatus: PROCESSED)
+
+' === 用户接收通知 ===
+user -> frontend: 62. 查看通知中心
+activate frontend
+frontend -> notify_svc: 63. GET /notifications
+activate notify_svc
+notify_svc -> mysql: 64. 查询用户通知列表\n(按时间倒序)
+notify_svc -> mysql: 65. 关联事件ID\n(用于事件追溯)
+notify_svc --> frontend: 66. 返回通知列表
+deactivate notify_svc
+frontend --> user: 67. 显示通知列表\n(任务完成、Gap状态变更等)
+deactivate frontend
+
+' === 长护专员查看事件日志(审计) ===
+ltc_staff -> frontend: 68. 查看事件审计日志
+activate frontend
+frontend -> event_svc: 69. GET /events/audit-log
+activate event_svc
+
+event_svc -> event_log_db: 70. 查询事件日志\n(health_event_logs表)
+event_svc -> event_log_db: 71. 关联执行追踪\n(executionTraceId)
+event_svc -> event_log_db: 72. 关联规则版本\n(rulePackageVersionId)
+event_svc -> event_svc: 73. 生成审计报告\n(事件时间线、操作链)
+
+event_svc --> frontend: 74. 返回审计日志
+deactivate event_svc
+frontend --> ltc_staff: 75. 显示事件审计日志\n(完整操作链)
+deactivate frontend
+
+' === 定时全量重算(双轨计算) ===
+scheduler -> event_svc: 76. 触发夜间全量重算\n(每日03:00)
+activate event_svc
+
+event_svc -> health_svc: 77. 触发HGI全量重算
+activate health_svc
+health_svc -> mysql: 78. 查询所有激活用户
+health_svc -> health_svc: 79. 计算H分\n(疾病负担维度)
+health_svc -> health_svc: 80. 计算P分\n(保障维度)
+health_svc -> health_svc: 81: 计算R分\n(风险分层)
+health_svc -> health_svc: 82. 生成HGI总分
+health_svc -> mysql: 83: 保存HGI分数历史\n(hgi_score_history表)
+health_svc --> event_svc: 84. HGI重算完成
+deactivate health_svc
+
+event_svc -> caregap_svc: 85. 触发Care Gap全量重算
+activate caregap_svc
+caregap_svc -> mysql: 86. 查询所有激活Care Gap
+caregap_svc -> caregap_svc: 87. 重新评估Gap状态\n(基于最新数据)
+caregap_svc -> caregap_svc: 88. 检测Gap状态变化
+caregap_svc -> mysql: 89. 更新Gap状态\n(如有变化)
+caregap_svc -> caregap_svc: 90. 创建Gap状态变更事件\n(如有变化)
+caregap_svc -> event_svc: 91. 发布Gap状态变更事件\n(如有变化)
+caregap_svc --> event_svc: 92. Care Gap重算完成
+deactivate caregap_svc
+
+event_svc -> snapshot_scheduler: 93. 触发全量快照
+activate snapshot_scheduler
+snapshot_scheduler -> mysql: 94. 创建全量快照\n(所有用户HGI、CareGap、路径)
+snapshot_scheduler -> mysql: 95. 保存快照记录\n(feature_snapshots表)
+snapshot_scheduler --> event_svc: 96. 全量快照完成
+deactivate snapshot_scheduler
+
+event_svc -> event_svc: 97. 创建重算完成事件\n(NightlyRecomputeCompletedEvent)
+event_svc -> mq: 98. 发布重算完成事件
+event_svc -> notify_svc: 99. 发送重算完成通知\n(给管理员)
+event_svc --> scheduler: 100. 夜间全量重算完成
+deactivate event_svc
+
+note right of event_svc
+  Spring Event Bus事件类型:
+  1. TaskCompletedEvent\n(任务完成事件)
+  2. CareGapStatusChangedEvent\n(Care Gap状态变更)
+  3. PathwayStageChangedEvent\n(路径阶段变更)
+  4. VitalRecordedEvent\n(体征记录事件)
+  5. WorkOrderLifecycleEvent\n(工单生命周期事件)
+  6. NightlyRecomputeCompletedEvent\n(夜间重算完成事件)
+end note
+
+note right of mq
+  RabbitMQ消息队列:
+  - Exchange: health.events
+  - Queue: caregap.queue\n  (Care Gap引擎订阅)
+  - Queue: pathway.queue\n  (路径引擎订阅)
+  - Queue: notification.queue\n(通知服务订阅)
+  - Queue: snapshot.queue\n  (快照调度器订阅)
+end note
+
+note right of event_log_db
+  事件日志表结构:
+  - eventId(PK)
+  - eventType
+  - eventPayload(JSON)
+  - timestamp
+  - processingStatus
+  - executedBy(userId)
+  - executionTraceId(FK)
+  - rulePackageVersionId(FK)
+end note
+
+note right of snapshot_scheduler
+  快照调度策略:
+  1. 事件触发快照\n(关键事件后立即快照)
+  2. 定期快照\n(每日03:00全量快照)
+  3. 增量快照\n(每小时增量快照)
+
+  快照用途:
+  - 规则回放(恢复历史状态)
+  - Agent训练(特征工程)
+  - 数据分析(趋势分析)
+end note
+
+@enduml

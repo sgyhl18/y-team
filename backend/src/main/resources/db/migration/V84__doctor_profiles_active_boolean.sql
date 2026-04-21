@@ -1,0 +1,2 @@
+ALTER TABLE doctor_profiles
+    MODIFY COLUMN active BOOLEAN DEFAULT TRUE;

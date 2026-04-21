@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: hgi-health-archive
+  profiles:
+    active: dev
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+
+server:
+  port: 8080
+  servlet:
+    context-path: /api/v1
+
+management:
+  endpoints:
+    web:
+      base-path: /actuator
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: alpha
+
+logging:
+  level:
+    com.hgi: DEBUG
+    org.springframework.security: INFO
+
+hgi:
+  rule-engine:
+    mode: local
+    base-url: http://127.0.0.1:8090
+    api-key: change-me
+    connect-timeout-ms: 2000
+    read-timeout-ms: 10000

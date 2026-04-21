@@ -1,0 +1,3 @@
+/* Delivery-time placeholder.
+   The built frontend references /index.css at runtime. Keep this file present
+   so static hosting of the deliverable does not return 404 for that request. */

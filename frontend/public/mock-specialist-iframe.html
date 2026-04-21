@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>上级医院专科随访医嘱 · Mock Iframe(卫健接入样板)</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+    body{background:#f5f7fa;padding:16px;color:#1f2937}
+    .hdr{background:#fff;border-radius:10px;padding:14px 18px;box-shadow:0 1px 3px rgba(0,0,0,.05);margin-bottom:14px;border-left:4px solid #6366f1}
+    .hdr h1{font-size:16px;color:#4338ca;margin-bottom:4px}
+    .hdr p{font-size:12px;color:#64748b}
+    .tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;margin-left:6px}
+    .tag-mock{background:#fef3c7;color:#92400e}
+    .tag-hsp{background:#dbeafe;color:#1e40af}
+    .card{background:#fff;border-radius:10px;padding:16px 18px;box-shadow:0 1px 3px rgba(0,0,0,.05);margin-bottom:12px}
+    .card h2{font-size:14px;color:#334155;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #e2e8f0}
+    .row{display:flex;margin-bottom:8px;font-size:13px;line-height:1.6}
+    .row label{color:#6b7280;min-width:96px}
+    .row .val{color:#111827;font-weight:500}
+    .row .hlred{color:#b91c1c;font-weight:600}
+    textarea{width:100%;min-height:82px;border:1px solid #cbd5e1;border-radius:6px;padding:10px;font-size:13px;resize:vertical;font-family:inherit}
+    select,input{border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;font-size:13px;background:#fff}
+    .btn-bar{display:flex;gap:10px;margin-top:14px}
+    button{border:none;border-radius:6px;padding:9px 20px;font-size:13px;font-weight:500;cursor:pointer;transition:all .2s}
+    .btn-primary{background:#4f46e5;color:#fff}
+    .btn-primary:hover{background:#4338ca}
+    .btn-ghost{background:#f1f5f9;color:#475569}
+    .btn-ghost:hover{background:#e2e8f0}
+    .signed{display:none;background:#d1fae5;color:#065f46;padding:10px 14px;border-radius:6px;margin-top:12px;font-size:13px}
+    .mock-note{background:#fef3c7;border-left:3px solid #f59e0b;padding:10px 14px;border-radius:6px;font-size:12px;color:#78350f;margin-bottom:14px;line-height:1.6}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <h1>上海市瑞金医院 · 心血管内科专科随访医嘱 <span class="tag tag-hsp">上级医院 HIS</span><span class="tag tag-mock">DEMO MOCK</span></h1>
+    <p>患者:赵冠心(zhao_ascvd) · 门诊号 20260422-001 · 家医:doc_main(示范社卫) · 回传至 HGI 家医工单中心</p>
+  </div>
+
+  <div class="mock-note">
+    <strong>[演示说明]</strong> 此页面为卫健委演示 mock iframe,产品规划中会在卫健医保局网络内由上级医院 HIS 以标准 URL(含短期签名 token)嵌入家医端 / 管理端转诊中心。
+    实际生产环境下,此 iframe 应由上级医院专科医生在 HIS 工作台点击"发回家医"触发,医嘱与 HIS 病程记录保持原始一致。
+  </div>
+
+  <div class="card">
+    <h2>一、 转诊接诊摘要</h2>
+    <div class="grid">
+      <div>
+        <div class="row"><label>转诊原因:</label><span class="val hlred">急性胸痛 + ASCVD 高危</span></div>
+        <div class="row"><label>到诊时间:</label><span class="val">2026-04-22 14:20</span></div>
+        <div class="row"><label>接诊医师:</label><span class="val">王主任(副主任医师)</span></div>
+      </div>
+      <div>
+        <div class="row"><label>ECG 结果:</label><span class="val">窦性心律,ST-T 无急性改变</span></div>
+        <div class="row"><label>肌钙蛋白:</label><span class="val">0.02 ng/mL(阴性)</span></div>
+        <div class="row"><label>初步判断:</label><span class="val">稳定性心绞痛,建议强化二级预防</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>二、 专科医嘱(回传家医)</h2>
+    <div class="row"><label>随访级别:</label>
+      <select>
+        <option>C1 · 规律随访(每月 1 次家医)</option>
+        <option selected>B1 · 加强随访(2 周内家医 + 6 周内专科)</option>
+        <option>A1 · 紧急管控(1 周内专科复诊)</option>
+      </select>
+    </div>
+    <div class="row"><label>用药调整:</label><span class="val">阿司匹林 100mg qd 维持 / 阿托伐他汀 20mg qn 升至 40mg qn / 美托洛尔缓释 47.5mg qd 加用</span></div>
+    <div class="row"><label>检查项目:</label><span class="val">4 周内 血脂四项 + hs-CRP + Hcy + 心脏超声 + 24h 动态心电</span></div>
+    <div class="row"><label>生活干预:</label><span class="val">低盐低脂饮食 / 每日散步 30min / 戒烟限酒</span></div>
+    <div class="row"><label>医嘱备注:</label></div>
+    <textarea>患者本次胸痛发作与情绪激动有关,暂无急性 ACS 表现。建议家医按 B1 方案加强干预,重点关注血脂达标(LDL-C<1.4) 与血压控制(<130/80)。如出现再次胸痛且持续>10 分钟,直接启动 120 转诊我院急诊。</textarea>
+    <div class="row" style="margin-top:10px"><label>下次复诊:</label><input type="date" value="2026-06-03" /></div>
+    <div class="row"><label>签名:</label><span class="val">王××(电子签名 H2026-0422-1420)</span></div>
+    <div class="btn-bar">
+      <button class="btn-primary" onclick="sign()">提交并回传家医</button>
+      <button class="btn-ghost">保存草稿</button>
+      <button class="btn-ghost">转诊回医共体</button>
+    </div>
+    <div id="signed" class="signed">
+      ✅ 医嘱已签名并回传。HGI 家医端工单中心将在 30 秒内显示该条回执;参保人 APP 同步推送"专科建议已到达"通知。
+      <br /><small style="color:#065f46;opacity:.75">(本页为 DEMO MOCK,真实生产会调用 <code>POST /admin/referral-center/referrals/{id}/specialist-done</code>)</small>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>三、 医保结算提示(医保局接入后展示)</h2>
+    <div class="row"><label>门诊费用:</label><span class="val">¥ 486.20 · 医保统筹支付 388.96 · 个人自付 97.24</span></div>
+    <div class="row"><label>结算状态:</label><span class="val">已上传医保结算平台(mock)</span></div>
+  </div>
+
+  <script>
+    function sign(){ document.getElementById('signed').style.display = 'block'; window.scrollTo({top: 99999, behavior:'smooth'}); }
+  </script>
+</body>
+</html>

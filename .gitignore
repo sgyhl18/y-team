@@ -1,0 +1,60 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build output
+frontend/dist/
+admin-frontend/dist/
+backend/target/
+backend-local-bridge/target/
+rule-engine/target/
+shared-domain/target/
+rule-engine-service/target/
+
+# IDE & OS
+.DS_Store
+**/.DS_Store
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+
+# Env files with secrets (keep .env.example)
+.env
+.env.local
+.env.*.local
+backend/.env
+backend/application-dev.local.yml
+backend/src/main/resources/application-dev.local.yml
+# Keep city env files (they contain no secrets)
+# .env.shanghai / .env.beijing / etc are kept
+
+# Java
+*.class
+*.jar
+*.war
+*.ear
+
+# Logs
+*.log
+logs/
+
+# Temp files
+*.tmp
+~$*
+
+# Database files
+*.db
+
+# Git worktrees
+.worktrees/
+
+# Harness reports (local-only)
+Backlog/*.json
+Backlog/pipeline_report.json
+Backlog/phase4-screenshots/
+deliverable/
+
+# IDE / tool artifacts
+.superpowers/

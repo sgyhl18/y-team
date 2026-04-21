@@ -1,0 +1,2 @@
+ALTER TABLE member_policies
+    MODIFY COLUMN active BOOLEAN DEFAULT TRUE;

@@ -1,0 +1,272 @@
+@startuml 规则引擎执行流程
+
+skinparam maxMessageSize 150
+skinparam BoxPadding 10
+
+title 规则引擎执行与监控流程
+
+actor "业务服务" as business_svc
+actor "规则管理员" as rule_admin
+actor "数据分析师" as analyst
+participant "规则引擎服务" as rule_svc
+participant "规则执行门面" as facade
+participant "规则发布服务" as release_svc
+participant "规则回放服务" as replay_svc
+participant "快照调度器" as snapshot_scheduler
+participant "监控审计服务" as monitoring_svc
+participant "通知服务" as notify_svc
+participant "短信服务" as sms_service
+participant "回放Worker" as replay_worker
+database "数据库" as db
+database "规则包存储" as rule_package
+
+' === 规则触发执行 ===
+business_svc -> rule_svc: 1. 触发规则评估\n(如: 长护险申请)
+activate rule_svc
+rule_svc -> facade: 2. 创建规则执行上下文
+activate facade
+
+facade -> facade: 3. 加载用户数据\n(健康档案、年龄、性别)
+facade -> facade: 4. 加载业务数据\n(申请类型、病种)
+facade -> facade: 5. 创建执行追踪记录\n(executionTraceId)
+
+facade -> rule_package: 6. 加载激活规则包\n(RuleActiveRelease)
+activate rule_package
+rule_package -> rule_package: 7. 查询规则发布版本\n(rulePackageVersionId)
+rule_package -> rule_package: 8. 加载规则定义\n(规则JSON/DSL)
+rule_package --> facade: 9. 返回规则定义
+deactivate rule_package
+
+facade -> facade: 10. 执行规则引擎\n(匹配规则条件\n计算规则结果)
+facade -> db: 11. 记录执行步骤\n(rule_execution_steps)
+facade -> facade: 12. 计算规则结果\n(资格、等级、建议)
+
+facade -> db: 13. 保存执行追踪\n(executionTraceId, 规则版本,\n输入数据、输出结果)
+facade -> db: 14. 创建业务幂等键\n(防止重复执行)
+
+facade --> rule_svc: 15. 返回规则执行结果\n(资格、等级、建议)
+deactivate facade
+rule_svc --> business_svc: 16. 返回评估结果
+deactivate rule_svc
+
+' === 规则发布流程 ===
+rule_admin -> rule_svc: 17. 创建新规则版本
+activate rule_svc
+rule_svc -> release_svc: 18. POST /rules/packages
+activate release_svc
+
+release_svc -> release_svc: 19. 创建规则包\n(rulePackageId, name, description)
+release_svc -> release_svc: 20. 上传规则定义\n(规则JSON/DSL文件)
+release_svc -> release_svc: 21. 创建规则版本\n(rulePackageVersionId, versionNumber)
+
+release_svc -> rule_package: 22. 保存规则定义
+activate rule_package
+rule_package -> db: 23. 保存规则包\n(rule_packages表)
+rule_package -> db: 24. 保存规则版本\n(rule_package_versions表)
+deactivate rule_package
+
+release_svc -> release_svc: 25. 验证规则语法\n(规则DSL解析器)
+release_svc -> release_svc: 26. 规则完整性检查\n(依赖规则、引用完整性)
+
+release_svc -> db: 27. 创建发布记录\n(status: DRAFT)
+release_svc --> rule_svc: 28. 返回规则包创建成功
+deactivate release_svc
+rule_svc --> rule_admin: 29. 显示规则包已创建\n(版本号、状态)
+deactivate rule_svc
+
+rule_admin -> rule_svc: 30. 发布规则到生产
+activate rule_svc
+rule_svc -> release_svc: 31. POST /rules/packages/{id}/release
+activate release_svc
+
+release_svc -> release_svc: 32. 创建规则发布作用域\n(scope: GLOBAL/CITY/INSTITUTION)
+release_svc -> release_svc: 33. 设置发布时间\n(immediate/scheduled)
+release_svc -> release_svc: 34: 创建发布快照\n(当前系统状态)
+release_svc -> release_svc: 35. 验证发布影响范围\n(影响用户数、业务量)
+
+release_svc -> db: 36. 创建激活发布记录\n(rule_active_releases表)
+release_svc -> db: 37. 创建发布记录\n(rule_release_records表)
+release_svc -> db: 38. 更新规则包版本状态\n(status: ACTIVE)
+
+release_svc -> snapshot_scheduler: 39. 触发发布前快照
+activate snapshot_scheduler
+snapshot_scheduler -> db: 40. 创建特征快照\n(HGI分数、CareGap状态)
+snapshot_scheduler -> db: 41. 保存快照记录\n(feature_snapshots表)
+snapshot_scheduler --> release_svc: 42: 快照创建完成
+deactivate snapshot_scheduler
+
+release_svc -> notify_svc: 43. 发送规则发布通知
+activate notify_svc
+notify_svc --> rule_admin: 44: SMS: 规则已发布\n(版本号、影响范围)
+deactivate notify_svc
+
+release_svc -> monitoring_svc: 45. 记录规则发布审计事件
+activate monitoring_svc
+monitoring_svc -> db: 46. 保存审计事件\n(rule_audit_events表)
+monitoring_svc --> release_svc: 47: 审计事件已记录
+deactivate monitoring_svc
+
+release_svc --> rule_svc: 48. 返回发布成功
+deactivate release_svc
+rule_svc --> rule_admin: 49. 显示发布成功\n(版本号、激活时间)
+deactivate rule_svc
+
+' === 规则执行监控 ===
+analyst -> rule_svc: 50. 查看规则执行监控
+activate rule_svc
+rule_svc -> monitoring_svc: 51. GET /rules/execution/monitoring
+activate monitoring_svc
+
+monitoring_svc -> db: 52. 聚合执行追踪数据\n(rule_execution_traces表)
+monitoring_svc -> db: 53. 统计执行次数\n(按规则包、时间范围)
+monitoring_svc -> db: 54. 计算执行成功率\n(成功/失败/超时)
+monitoring_svc -> db: 55. 分析执行性能\n(平均耗时、P99耗时)
+monitoring_svc -> db: 56. 检测异常执行\n(错误、超时、异常结果)
+
+monitoring_svc -> monitoring_svc: 57. 生成监控指标\n(执行量、成功率、性能)
+monitoring_svc -> monitoring_svc: 58. 生成趋势图表\n(时间序列、环比同比)
+monitoring_svc -> monitoring_svc: 59. 识别异常告警\n(成功率下降、性能下降)
+
+monitoring_svc --> rule_svc: 60. 返回监控面板数据\n(指标、趋势、告警)
+deactivate monitoring_svc
+rule_svc --> analyst: 61. 显示规则执行监控\n(仪表板、趋势图)
+deactivate rule_svc
+
+' === 规则回放(补偿机制) ===
+analyst -> rule_svc: 62. 发起规则回放\n(重新执行历史数据)
+activate rule_svc
+rule_svc -> replay_svc: 63. POST /rules/replay
+activate replay_svc
+
+replay_svc -> replay_svc: 64. 创建回放批次\n(replayBatchId)
+replay_svc -> db: 65: 保存回放批次\n(rule_replay_batches表)
+
+replay_svc -> db: 66. 查询历史执行记录\n(rule_execution_traces表)
+replay_svc -> db: 67. 查询发布前快照\n(feature_snapshots表)
+
+replay_svc -> replay_svc: 68. 创建回放任务队列\n(按执行时间、用户分组)
+replay_svc -> db: 69: 保存回放任务项\n(rule_replay_batch_items表)
+
+replay_svc -> replay_worker: 70. 启动回放Worker\n(异步批量执行)
+activate replay_worker
+
+loop 批量回放
+  replay_worker -> facade: 71. 重新执行规则\n(使用快照数据)
+  activate facade
+  facade -> rule_package: 72. 加载指定规则版本\n(回放时使用的历史版本)
+  facade -> facade: 73. 恢复执行上下文\n(使用快照数据)
+  facade -> facade: 74. 执行规则引擎
+  facade -> db: 75. 保存回放执行记录\n(executionTraceId, replayBatchId)
+  facade --> replay_worker: 76. 返回回放结果
+  deactivate facade
+
+  replay_worker -> db: 77. 更新回放任务项状态\n(status: COMPLETED)
+  replay_worker -> db: 78. 对比新旧结果\n(差异分析)
+  replay_worker -> db: 79. 记录差异结果\n(字段、变化量)
+end
+
+replay_worker -> replay_svc: 80. 回放批次完成\n(执行统计、差异分析)
+deactivate replay_worker
+
+replay_svc -> db: 81: 更新回放批次状态\n(status: COMPLETED)
+replay_svc -> db: 82: 保存差异分析报告\n(replayBatchId, 差异数量、影响用户)
+
+replay_svc -> notify_svc: 83. 发送回放完成通知
+activate notify_svc
+notify_svc --> analyst: 84: SMS: 规则回放完成\n(批次ID、差异数量)
+deactivate notify_svc
+
+replay_svc -> monitoring_svc: 85. 记录回放审计事件
+activate monitoring_svc
+monitoring_svc -> db: 86. 保存审计事件\n(rule_audit_events表)
+monitoring_svc --> replay_svc: 87: 审计事件已记录
+deactivate monitoring_svc
+
+replay_svc --> rule_svc: 88. 返回回放完成
+deactivate replay_svc
+rule_svc --> analyst: 89. 显示回放完成\n(差异报告、影响用户)
+deactivate rule_svc
+
+' === 业务副作用幂等性保证 ===
+business_svc -> rule_svc: 90. 重复触发规则执行\n(防止重复执行)
+activate rule_svc
+rule_svc -> facade: 91. 创建规则执行上下文
+activate facade
+
+facade -> db: 92. 查询业务幂等键\n(rule_business_idempotency表)
+facade -> facade: 93. 生成幂等键\n(userId + 业务类型 + 时间窗口)
+
+alt 幂等键已存在
+  facade -> db: 94. 返回历史执行结果\n(不重复执行)
+  facade -> facade: 95. 跳过规则执行\n(幂等保证)
+  facade --> rule_svc: 96. 返回历史结果\n(幂等命中)
+else 幂等键不存在
+  facade -> facade: 97. 正常执行规则\n(见步骤6-14)
+  facade -> db: 98. 保存幂等键\n(防止未来重复执行)
+  facade --> rule_svc: 99. 返回新执行结果
+end
+
+deactivate facade
+rule_svc --> business_svc: 100. 返回执行结果\n(幂等保证)
+deactivate rule_svc
+
+' === 审计事件链 ===
+rule_svc -> monitoring_svc: 101. 记录规则执行审计事件
+activate monitoring_svc
+
+monitoring_svc -> monitoring_svc: 102. 生成审计事件链\n(执行链ID)
+monitoring_svc -> db: 103. 保存审计事件\n(rule_audit_events表)
+monitoring_svc -> db: 104. 关联执行追踪\n(executionTraceId)
+monitoring_svc -> db: 105. 记录事件类型\n(RULE_EXECUTED/RELEASED/REPLAYED)
+monitoring_svc -> db: 106. 记录事件时间戳\n(精确到毫秒)
+monitoring_svc -> db: 107. 记录操作人信息\n(userId, userName)
+
+monitoring_svc -> monitoring_svc: 108. 创建审计追踪链\n(关联事件)
+monitoring_svc -> monitoring_svc: 109. 生成审计报告\n(事件时间线、操作人)
+
+monitoring_svc --> rule_svc: 110. 审计事件已记录
+deactivate monitoring_svc
+
+note right of facade
+  规则执行追踪记录:
+  - executionTraceId(PK)
+  - rulePackageVersionId(FK)
+  - inputContext(JSON)
+  - outputResult(JSON)
+  - executionTime(ms)
+  - status(SUCCESS/FAILURE/TIMEOUT)
+  - executedAt( TIMESTAMP)
+
+  执行步骤记录:
+  - executionTraceId(FK)
+  - stepOrder
+  - ruleCode
+  - stepResult(JSON)
+  - stepTime(ms)
+end note
+
+note right of replay_svc
+  规则回放场景:
+  1. 规则Bug修复后\n重新计算历史数据
+  2. 规则版本升级后\n对比新旧结果
+  3. 数据异常恢复\n重新计算正确值
+  4. 合规审计\n历史规则执行验证
+end note
+
+note right of monitoring_svc
+  审计事件链:
+  记录规则引擎完整生命周期
+  - 规则发布事件
+  - 规则执行事件
+  - 规则回放事件
+  - 规则修改事件
+  - 规则停用事件
+
+  支持:
+  - 时间线追溯
+  - 操作人追溯
+  - 影响范围分析
+  - 合规审计
+end note
+
+@enduml

@@ -1,0 +1,24 @@
+# 天津长护险 profile 配置
+# 激活方式: --spring.profiles.active=tianjin,dev（开发）或 tianjin,prod（生产）
+
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/migration-tianjin
+
+ltc:
+  gateway:
+    csb:
+      mode: mock
+    video:
+      mode: mock
+    object-storage:
+      mode: mock
+    notification:
+      mode: mock
+
+hgi:
+  seed:
+    initial-password:
+      ltc-specialist: ${SEED_LTC_SPECIALIST_PASSWORD:ltc123}
+      ltc-supervisor: ${SEED_LTC_SUPERVISOR_PASSWORD:ltc123}
+      ltc-admin: ${SEED_LTC_ADMIN_PASSWORD:ltc123}

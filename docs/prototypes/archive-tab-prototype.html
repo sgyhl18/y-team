@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>档案 Tab — 李大爷的健康故事</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+  body { font-family: 'Inter', -apple-system, system-ui, sans-serif; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  .chapter-content { max-height: 0; overflow: hidden; transition: max-height 0.4s ease-out, opacity 0.3s ease; opacity: 0; }
+  .chapter-content.open { max-height: 2000px; opacity: 1; transition: max-height 0.5s ease-in, opacity 0.3s ease; }
+  .dot-line::before { content: ''; position: absolute; left: 11px; top: 24px; bottom: -8px; width: 1.5px; background: #e5e7eb; }
+  .dot-line:last-child::before { display: none; }
+</style>
+</head>
+<body class="bg-gray-100 flex justify-center">
+
+<!-- Phone Frame -->
+<div class="w-[390px] h-[844px] bg-gray-50 rounded-[40px] shadow-2xl overflow-hidden flex flex-col relative border-[8px] border-gray-900">
+
+  <!-- Status Bar -->
+  <div class="bg-white px-6 pt-3 pb-1 flex justify-between items-center text-xs font-semibold text-gray-900 shrink-0">
+    <span>9:41</span>
+    <div class="w-[120px] h-[28px] bg-gray-900 rounded-full mx-auto"></div>
+    <span class="flex gap-1 items-center">
+      <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg>
+    </span>
+  </div>
+
+  <!-- Header -->
+  <div class="bg-white px-5 pt-2 pb-4 shrink-0 border-b border-gray-100">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em]">Health Archive</p>
+        <h1 class="text-xl font-black text-gray-900 mt-1">我的健康档案</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center">
+          <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        </div>
+        <div class="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center">
+          <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14m7-7H5"/></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scrollable Content -->
+  <div class="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-28">
+
+    <!-- Story Summary Card -->
+    <div class="bg-gradient-to-br from-slate-800 to-slate-900 rounded-[20px] p-5 text-white shadow-xl relative overflow-hidden mb-5">
+      <div class="absolute -top-4 -right-4 opacity-5">
+        <svg class="w-32 h-32" fill="currentColor" viewBox="0 0 24 24"><path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+      </div>
+      <div class="relative z-10">
+        <div class="flex items-center gap-2 mb-3">
+          <div class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></div>
+          <span class="text-[9px] font-black uppercase tracking-[0.25em] text-slate-400">李大爷的健康故事</span>
+        </div>
+        <p class="text-[13px] font-bold leading-relaxed text-slate-200">
+          近 <span class="text-white font-black">6 个月</span>经历了
+          <span class="text-red-300 font-black">1 次住院</span>康复、
+          <span class="text-blue-300 font-black">4 次门诊</span>随访、
+          <span class="text-purple-300 font-black">8 次长护</span>上门。
+          脑卒中管理持续进展中。
+        </p>
+        <div class="mt-4 flex items-center gap-3">
+          <div class="flex items-center gap-1.5 bg-white/10 rounded-lg px-2.5 py-1.5">
+            <div class="w-1.5 h-1.5 rounded-full bg-emerald-400"></div>
+            <span class="text-[10px] font-bold text-slate-300">3 个里程碑已完成</span>
+          </div>
+          <div class="flex items-center gap-1.5 bg-amber-500/20 rounded-lg px-2.5 py-1.5">
+            <div class="w-1.5 h-1.5 rounded-full bg-amber-400"></div>
+            <span class="text-[10px] font-bold text-amber-300">1 项待完成</span>
+          </div>
+        </div>
+        <!-- Cost Summary -->
+        <div class="mt-4 pt-3 border-t border-white/10 flex justify-between">
+          <div>
+            <p class="text-[9px] text-slate-500 font-bold">医保支付</p>
+            <p class="text-sm font-black text-white">¥9,540</p>
+          </div>
+          <div>
+            <p class="text-[9px] text-slate-500 font-bold">个人负担</p>
+            <p class="text-sm font-black text-orange-300">¥2,760</p>
+          </div>
+          <div>
+            <p class="text-[9px] text-slate-500 font-bold">长护基金</p>
+            <p class="text-sm font-black text-purple-300">¥2,160</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chapter 1: 脑卒中康复 (Default OPEN) -->
+    <div class="mb-3">
+      <button onclick="toggleChapter('ch1')" class="w-full flex items-center justify-between bg-white rounded-2xl px-4 py-3.5 shadow-sm border border-gray-100 active:bg-gray-50 transition-colors">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center">
+            <span class="text-lg">🧠</span>
+          </div>
+          <div class="text-left">
+            <h3 class="text-sm font-black text-gray-900">脑卒中康复管理</h3>
+            <p class="text-[10px] text-gray-400 font-bold mt-0.5">5 条记录 · 持续 3 个月</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[9px] font-black text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full">进展中</span>
+          <svg id="ch1-arrow" class="w-4 h-4 text-gray-300 transition-transform rotate-180" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7"/></svg>
+        </div>
+      </button>
+
+      <div id="ch1" class="chapter-content open mt-2 pl-2">
+        <!-- Event: 长护上门 -->
+        <div class="relative dot-line pl-8 pb-4">
+          <div class="absolute left-[5px] top-[6px] w-[13px] h-[13px] rounded-full bg-purple-500 border-[3px] border-white shadow-sm z-10"></div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+            <div class="flex justify-between items-start">
+              <div>
+                <p class="text-[9px] font-black text-gray-300 uppercase tracking-wider">1月25日 · 长护上门</p>
+                <h4 class="text-xs font-black text-gray-900 mt-1">肢体被动锻炼 · 刘老师</h4>
+              </div>
+              <span class="text-[8px] font-black text-purple-600 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-100">长护</span>
+            </div>
+            <p class="text-[10px] text-gray-500 mt-2 leading-relaxed">上肢和下肢被动活动各 30 分钟，关节活动度较上周改善。</p>
+            <!-- Next Step -->
+            <div class="mt-3 bg-blue-50 rounded-xl px-3 py-2.5 flex items-center justify-between border border-blue-100">
+              <div class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-blue-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+                <span class="text-[10px] font-black text-blue-700">下一步：2/8 预约康复评估</span>
+              </div>
+              <span class="text-[9px] font-bold text-blue-500 bg-blue-100 px-2 py-1 rounded-lg">去预约</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Event: 门慢特取药 -->
+        <div class="relative dot-line pl-8 pb-4">
+          <div class="absolute left-[5px] top-[6px] w-[13px] h-[13px] rounded-full bg-emerald-500 border-[3px] border-white shadow-sm z-10"></div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+            <div class="flex justify-between items-start">
+              <div>
+                <p class="text-[9px] font-black text-gray-300 uppercase tracking-wider">1月20日 · 门慢特</p>
+                <h4 class="text-xs font-black text-gray-900 mt-1">出院后首次取药 · 阿司匹林+氯吡格雷</h4>
+              </div>
+              <span class="text-[8px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">取药</span>
+            </div>
+            <p class="text-[10px] text-gray-500 mt-2 leading-relaxed">与住院处方一致，门慢特报销。社区定点药店领取。</p>
+            <div class="mt-2 flex items-center gap-3 text-[10px]">
+              <span class="text-gray-400 font-bold">¥320</span>
+              <span class="text-emerald-600 font-bold">医保 ¥224</span>
+              <span class="text-blue-600 font-bold">个账 ¥96</span>
+            </div>
+            <!-- 关联提示 -->
+            <div class="mt-2 flex items-center gap-1.5">
+              <svg class="w-3 h-3 text-gray-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+              <span class="text-[9px] text-gray-400 font-bold">承接 1/15 住院出院处方</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Event: 住院 (Story Origin) -->
+        <div class="relative dot-line pl-8 pb-4">
+          <div class="absolute left-[5px] top-[6px] w-[13px] h-[13px] rounded-full bg-red-500 border-[3px] border-white shadow-sm z-10"></div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-red-100 ring-1 ring-red-50">
+            <div class="flex justify-between items-start">
+              <div>
+                <p class="text-[9px] font-black text-red-400 uppercase tracking-wider">1月15日 – 1月22日 · 住院</p>
+                <h4 class="text-xs font-black text-gray-900 mt-1">市第一人民医院 · 康复科 · 7天</h4>
+              </div>
+              <span class="text-[8px] font-black text-red-600 bg-red-50 px-2 py-0.5 rounded-full border border-red-200">住院</span>
+            </div>
+            <p class="text-[10px] text-gray-500 mt-2 leading-relaxed">脑梗死恢复期住院，物理治疗及中医针灸，包含所有检查检验费。</p>
+            <div class="mt-2 flex items-center gap-3 text-[10px]">
+              <span class="text-gray-900 font-black">¥8,500</span>
+              <span class="text-emerald-600 font-bold">医保 ¥6,800</span>
+              <span class="text-orange-600 font-bold">自付 ¥1,700</span>
+            </div>
+            <!-- 关联：出院后启动长护 -->
+            <div class="mt-3 bg-purple-50 rounded-xl px-3 py-2 border border-purple-100">
+              <div class="flex items-center gap-1.5">
+                <svg class="w-3 h-3 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                <span class="text-[9px] text-purple-600 font-bold">出院后启动长护上门服务（已执行 4 次）</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Event: 转诊闭环 -->
+        <div class="relative dot-line pl-8 pb-4">
+          <div class="absolute left-[5px] top-[6px] w-[13px] h-[13px] rounded-full bg-amber-500 border-[3px] border-white shadow-sm z-10"></div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+            <div class="flex justify-between items-start">
+              <div>
+                <p class="text-[9px] font-black text-gray-300 uppercase tracking-wider">1月10日 · 转诊</p>
+                <h4 class="text-xs font-black text-gray-900 mt-1">家医转诊心内科 → 已闭环</h4>
+              </div>
+              <span class="text-[8px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">✓ 闭环</span>
+            </div>
+            <!-- 转诊进度条 -->
+            <div class="mt-3 flex items-center gap-1">
+              <div class="flex-1 h-1.5 bg-emerald-500 rounded-full"></div>
+              <div class="flex-1 h-1.5 bg-emerald-500 rounded-full"></div>
+              <div class="flex-1 h-1.5 bg-emerald-500 rounded-full"></div>
+              <div class="flex-1 h-1.5 bg-emerald-500 rounded-full"></div>
+            </div>
+            <div class="mt-1.5 flex justify-between text-[8px] text-gray-400 font-bold">
+              <span>发起</span><span>预约</span><span>就诊</span><span>闭环</span>
+            </div>
+            <p class="text-[10px] text-gray-500 mt-2">家医安排 → 红通快速通道 → 心内专科就诊完成 → 基层接续中</p>
+          </div>
+        </div>
+
+        <!-- CareGap 已关闭 -->
+        <div class="relative pl-8 pb-2">
+          <div class="absolute left-[5px] top-[6px] w-[13px] h-[13px] rounded-full bg-emerald-400 border-[3px] border-white shadow-sm z-10"></div>
+          <div class="bg-emerald-50 rounded-2xl px-4 py-3 border border-emerald-100">
+            <div class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span class="text-[10px] font-black text-emerald-700">CareGap 已关闭 · 抗凝药续方按时完成</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chapter 2: 高血压管理 (Default CLOSED) -->
+    <div class="mb-3">
+      <button onclick="toggleChapter('ch2')" class="w-full flex items-center justify-between bg-white rounded-2xl px-4 py-3.5 shadow-sm border border-gray-100 active:bg-gray-50 transition-colors">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center">
+            <span class="text-lg">💊</span>
+          </div>
+          <div class="text-left">
+            <h3 class="text-sm font-black text-gray-900">高血压日常管理</h3>
+            <p class="text-[10px] text-gray-400 font-bold mt-0.5">2 条记录 · 持续用药中</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[9px] font-black text-blue-600 bg-blue-50 px-2 py-1 rounded-full">稳定</span>
+          <svg id="ch2-arrow" class="w-4 h-4 text-gray-300 transition-transform" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7"/></svg>
+        </div>
+      </button>
+      <div id="ch2" class="chapter-content mt-2 pl-2">
+        <div class="relative dot-line pl-8 pb-4">
+          <div class="absolute left-[5px] top-[6px] w-[13px] h-[13px] rounded-full bg-blue-500 border-[3px] border-white shadow-sm z-10"></div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+            <p class="text-[9px] font-black text-gray-300 uppercase tracking-wider">12月15日 · 门急诊</p>
+            <h4 class="text-xs font-black text-gray-900 mt-1">神经内科随访 · 血压稳定</h4>
+            <p class="text-[10px] text-gray-500 mt-2">常规复诊，头部 MRI 平扫及评估。血压控制在 135/85 左右。</p>
+            <div class="mt-2 flex items-center gap-3 text-[10px]">
+              <span class="text-gray-400 font-bold">¥580</span>
+              <span class="text-emerald-600 font-bold">医保 ¥348</span>
+            </div>
+          </div>
+        </div>
+        <div class="relative pl-8 pb-2">
+          <div class="absolute left-[5px] top-[6px] w-[13px] h-[13px] rounded-full bg-amber-400 border-[3px] border-white shadow-sm z-10"></div>
+          <div class="bg-amber-50 rounded-2xl px-4 py-3 border border-amber-100">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span class="text-[10px] font-black text-amber-700">建议 3 个月内复查肾功能</span>
+              </div>
+              <span class="text-[9px] font-bold text-amber-600 bg-amber-100 px-2 py-1 rounded-lg">去预约</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chapter 3: 长护服务 (Default CLOSED) -->
+    <div class="mb-3">
+      <button onclick="toggleChapter('ch3')" class="w-full flex items-center justify-between bg-white rounded-2xl px-4 py-3.5 shadow-sm border border-gray-100 active:bg-gray-50 transition-colors">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center">
+            <span class="text-lg">🏥</span>
+          </div>
+          <div class="text-left">
+            <h3 class="text-sm font-black text-gray-900">长护服务全记录</h3>
+            <p class="text-[10px] text-gray-400 font-bold mt-0.5">本月 4 次 · 基金 ¥2,160 · 自付 ¥240</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[9px] font-black text-purple-600 bg-purple-50 px-2 py-1 rounded-full">剩余 2 次</span>
+          <svg id="ch3-arrow" class="w-4 h-4 text-gray-300 transition-transform" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7"/></svg>
+        </div>
+      </button>
+      <div id="ch3" class="chapter-content mt-2 pl-2">
+        <div class="relative dot-line pl-8 pb-3">
+          <div class="absolute left-[5px] top-[6px] w-[13px] h-[13px] rounded-full bg-purple-500 border-[3px] border-white shadow-sm z-10"></div>
+          <div class="bg-white rounded-xl p-3.5 shadow-sm border border-gray-100">
+            <div class="flex justify-between items-center">
+              <div>
+                <p class="text-[9px] text-gray-300 font-black">1/25</p>
+                <p class="text-[11px] font-black text-gray-900">上门助浴 · 李师傅</p>
+              </div>
+              <div class="text-right">
+                <p class="text-[10px] font-bold text-purple-600">基金 ¥540</p>
+                <p class="text-[9px] text-gray-400">自付 ¥60</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="relative dot-line pl-8 pb-3">
+          <div class="absolute left-[5px] top-[6px] w-[13px] h-[13px] rounded-full bg-purple-400 border-[3px] border-white shadow-sm z-10"></div>
+          <div class="bg-white rounded-xl p-3.5 shadow-sm border border-gray-100">
+            <div class="flex justify-between items-center">
+              <div>
+                <p class="text-[9px] text-gray-300 font-black">1/18</p>
+                <p class="text-[11px] font-black text-gray-900">压疮预防护理 · 王阿姨</p>
+              </div>
+              <div class="text-right">
+                <p class="text-[10px] font-bold text-purple-600">基金 ¥540</p>
+                <p class="text-[9px] text-gray-400">自付 ¥60</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="relative dot-line pl-8 pb-3">
+          <div class="absolute left-[5px] top-[6px] w-[13px] h-[13px] rounded-full bg-purple-400 border-[3px] border-white shadow-sm z-10"></div>
+          <div class="bg-white rounded-xl p-3.5 shadow-sm border border-gray-100">
+            <div class="flex justify-between items-center">
+              <div>
+                <p class="text-[9px] text-gray-300 font-black">1/11</p>
+                <p class="text-[11px] font-black text-gray-900">肢体被动锻炼 · 刘老师</p>
+              </div>
+              <div class="text-right">
+                <p class="text-[10px] font-bold text-purple-600">基金 ¥540</p>
+                <p class="text-[9px] text-gray-400">自付 ¥60</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="relative pl-8 pb-2">
+          <div class="absolute left-[5px] top-[6px] w-[13px] h-[13px] rounded-full bg-purple-300 border-[3px] border-white shadow-sm z-10"></div>
+          <div class="bg-white rounded-xl p-3.5 shadow-sm border border-gray-100">
+            <div class="flex justify-between items-center">
+              <div>
+                <p class="text-[9px] text-gray-300 font-black">1/04</p>
+                <p class="text-[11px] font-black text-gray-900">日常生活照护 · 张阿姨</p>
+              </div>
+              <div class="text-right">
+                <p class="text-[10px] font-bold text-purple-600">基金 ¥540</p>
+                <p class="text-[9px] text-gray-400">自付 ¥60</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chapter 4: 体检与筛查 (Default CLOSED) -->
+    <div class="mb-3">
+      <button onclick="toggleChapter('ch4')" class="w-full flex items-center justify-between bg-white rounded-2xl px-4 py-3.5 shadow-sm border border-gray-100 active:bg-gray-50 transition-colors">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center">
+            <span class="text-lg">📋</span>
+          </div>
+          <div class="text-left">
+            <h3 class="text-sm font-black text-gray-900">体检与筛查</h3>
+            <p class="text-[10px] text-gray-400 font-bold mt-0.5">1 份报告 · 3 项异常</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[9px] font-black text-red-600 bg-red-50 px-2 py-1 rounded-full">3 项异常</span>
+          <svg id="ch4-arrow" class="w-4 h-4 text-gray-300 transition-transform" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7"/></svg>
+        </div>
+      </button>
+      <div id="ch4" class="chapter-content mt-2 pl-2">
+        <div class="relative pl-8 pb-2">
+          <div class="absolute left-[5px] top-[6px] w-[13px] h-[13px] rounded-full bg-emerald-500 border-[3px] border-white shadow-sm z-10"></div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+            <div class="flex justify-between items-start">
+              <div>
+                <p class="text-[9px] font-black text-gray-300 uppercase tracking-wider">2024年11月20日</p>
+                <h4 class="text-xs font-black text-gray-900 mt-1">社区老年人体检</h4>
+              </div>
+              <span class="text-[8px] font-black text-red-600 bg-red-50 px-2 py-0.5 rounded-full border border-red-100">3 项异常</span>
+            </div>
+            <p class="text-[10px] text-gray-500 mt-2 leading-relaxed">高血压平稳，脑梗恢复期。血脂 LDL 偏高，建议复查。</p>
+            <div class="mt-3 bg-amber-50 rounded-xl px-3 py-2.5 border border-amber-100">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <svg class="w-3.5 h-3.5 text-amber-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+                  <span class="text-[10px] font-black text-amber-700">LDL 偏高 → 建议内分泌科复查</span>
+                </div>
+              </div>
+            </div>
+            <button class="mt-3 w-full py-2.5 bg-gray-50 rounded-xl text-[10px] font-black text-gray-600 border border-gray-100 active:bg-gray-100">
+              查看完整体检报告 →
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Persona Switcher Hint -->
+    <div class="mt-4 mb-6 bg-blue-50 rounded-2xl p-4 border border-blue-100 flex items-start gap-3">
+      <div class="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center shrink-0 mt-0.5">
+        <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </div>
+      <div>
+        <p class="text-[11px] font-black text-blue-800">您正在查看李大爷的档案</p>
+        <p class="text-[10px] text-blue-600 mt-1 leading-relaxed">切换家庭成员可在顶部头像区域操作。每位家人都有独立的健康故事。</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Tab Bar -->
+  <div class="absolute bottom-0 left-0 right-0 bg-white border-t border-gray-100 px-2 pb-6 pt-2 flex justify-around items-center">
+    <div class="flex flex-col items-center gap-0.5 w-16">
+      <svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      <span class="text-[9px] font-bold text-gray-300">首页</span>
+    </div>
+    <div class="flex flex-col items-center gap-0.5 w-16">
+      <svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+      <span class="text-[9px] font-bold text-gray-300">健康</span>
+    </div>
+    <div class="flex flex-col items-center gap-0.5 w-16">
+      <svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+      <span class="text-[9px] font-bold text-gray-300">保障</span>
+    </div>
+    <div class="flex flex-col items-center gap-0.5 w-16 relative">
+      <div class="absolute -top-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-blue-600"></div>
+      <svg class="w-5 h-5 text-blue-600" fill="currentColor" viewBox="0 0 24 24"><path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+      <span class="text-[9px] font-black text-blue-600">档案</span>
+    </div>
+    <div class="flex flex-col items-center gap-0.5 w-16">
+      <svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+      <span class="text-[9px] font-bold text-gray-300">我的</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function toggleChapter(id) {
+  const content = document.getElementById(id);
+  const arrow = document.getElementById(id + '-arrow');
+  content.classList.toggle('open');
+  if (content.classList.contains('open')) {
+    arrow.style.transform = 'rotate(180deg)';
+  } else {
+    arrow.style.transform = 'rotate(0deg)';
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+@startuml 长护险系统整体架构图
+
+title 长护险系统整体架构图
+
+skinparam packageStyle rectangle
+skinparam componentStyle rectangle
+
+package "前端层 Frontend Layer" {
+  [参保人端] as member
+  [管理端] as admin
+  [照护师端] as caregiver
+  [医生端] as doctor
+}
+
+package "API网关层" {
+  [Spring Cloud Gateway] as gateway
+}
+
+package "业务服务层 Business Layer" {
+  package "核心服务 Core Services" {
+    [用户服务] as user_svc
+    [认证服务] as auth_svc
+    [健康档案服务] as health_svc
+  }
+
+  package "长护险服务 LTC Services" {
+    [长护申请服务] as ltc_apply_svc
+    [评估管理服务] as ltc_assess_svc
+    [护理计划服务] as ltc_plan_svc
+    [订单管理服务] as ltc_order_svc
+    [履约监控服务] as ltc_fulfill_svc
+    [质控审核服务] as ltc_review_svc
+    [KPI结算服务] as ltc_kpi_svc
+  }
+
+  package "工伤康复服务 Work Injury Services" {
+    [工伤申请服务] as wc_apply_svc
+    [工伤评估服务] as wc_assess_svc
+    [康复计划服务] as wc_plan_svc
+    [工伤派单服务] as wc_dispatch_svc
+  }
+
+  package "基础服务 Infrastructure Services" {
+    [机构管理服务] as institution_svc
+    [规则引擎服务] as rule_svc
+    [通知服务] as notification_svc
+    [事件总线服务] as event_svc
+  }
+}
+
+database "MySQL 8.0" as mysql
+database "Redis Cache" as redis
+database "RabbitMQ" as mq
+
+package "外部服务 External Services" {
+  [医保局接口] as medical_interface
+  [民政接口] as civil_interface
+  [短信服务] as sms_service
+  [AI服务] as ai_service
+}
+
+package "基础设施 Foundation" {
+  [Spring Security] as security
+  [Spring Event Bus] as event_bus
+}
+
+' === 前端到网关 ===
+member --> gateway : HTTPS
+admin --> gateway : HTTPS
+caregiver --> gateway : HTTPS
+doctor --> gateway : HTTPS
+
+' === 网关到服务 ===
+gateway --> auth_svc : /auth/**
+gateway --> user_svc : /users/**
+gateway --> health_svc : /health/**
+gateway --> ltc_apply_svc : /ltc/apply/**
+gateway --> ltc_assess_svc : /ltc/assessment/**
+gateway --> ltc_plan_svc : /ltc/plan/**
+gateway --> ltc_order_svc : /ltc/orders/**
+gateway --> ltc_fulfill_svc : /ltc/fulfillment/**
+gateway --> ltc_review_svc : /ltc/review/**
+gateway --> ltc_kpi_svc : /ltc/kpi/**
+gateway --> wc_apply_svc : /wc/apply/**
+gateway --> wc_assess_svc : /wc/assessment/**
+gateway --> wc_plan_svc : /wc/plan/**
+gateway --> wc_dispatch_svc : /wc/dispatch/**
+gateway --> institution_svc : /institutions/**
+gateway --> rule_svc : /rules/**
+gateway --> notification_svc : /notifications/**
+
+' === 服务间调用 ===
+ltc_apply_svc --> rule_svc : 规则计算
+ltc_plan_svc --> rule_svc : 规则验证
+ltc_review_svc --> rule_svc : 质控规则
+ltc_kpi_svc --> rule_svc : KPI计算
+
+' === 数据访问 ===
+user_svc --> mysql : JDBC
+auth_svc --> mysql : JDBC
+health_svc --> mysql : JDBC
+ltc_apply_svc --> mysql : JDBC
+ltc_assess_svc --> mysql : JDBC
+ltc_plan_svc --> mysql : JDBC
+ltc_order_svc --> mysql : JDBC
+ltc_fulfill_svc --> mysql : JDBC
+ltc_review_svc --> mysql : JDBC
+ltc_kpi_svc --> mysql : JDBC
+
+' === 外部接口 ===
+ltc_apply_svc --> medical_interface : 医保验证
+ltc_order_svc --> civil_interface : 民政验证
+notification_svc --> sms_service : 短信发送
+health_svc --> ai_service : AI分析
+
+' === 事件总线 ===
+ltc_apply_svc --> event_svc : 申请事件
+ltc_order_svc --> event_svc : 订单事件
+ltc_fulfill_svc --> event_svc : 履约事件
+event_svc --> notification_svc : 通知触发
+
+' === 基础设施 ===
+auth_svc --> security : 认证授权
+user_svc --> redis : 缓存
+rule_svc --> redis : 规则缓存
+event_svc --> mq : 消息队列
+
+note right of member
+  Vite + React + TS
+  Port: 3000
+end note
+
+note right of mysql
+  Flyway 迁移
+  100+ 表
+end note
+
+note bottom of rule_svc
+  规则引擎:
+  - 规则执行
+  - 规则发布
+  - 规则回放
+  - 幂等性保证
+end note
+
+note bottom of event_svc
+  事件总线:
+  - Spring Event Bus
+  - RabbitMQ
+  - 事件日志
+  - 审计追踪
+end note
+
+@enduml

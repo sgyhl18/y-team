@@ -1,0 +1,131 @@
+@startuml 长护险申请流程
+
+skinparam maxMessageSize 150
+skinparam BoxPadding 10
+
+title 长护险申请业务流程图
+
+actor "参保人" as member
+actor "长护专员" as ltc_staff
+actor "评估机构管理员" as assess_admin
+actor "评估员" as assessor
+participant "管理端" as admin
+participant "申请服务" as apply_svc
+participant "规则引擎" as rule_svc
+participant "通知服务" as notify_svc
+participant "医保局接口" as medical_api
+database "数据库" as db
+
+member -> admin: 1. 提交长护险申请
+activate admin
+
+admin -> apply_svc: 2. POST /ltc/applications
+activate apply_svc
+
+apply_svc -> rule_svc: 3. 触发资格规则检查
+activate rule_svc
+rule_svc -> db: 4. 查询用户健康档案
+rule_svc -> rule_svc: 5. 执行LTC评估规则\n(LTC_RISK_ASSESSMENT)
+rule_svc --> apply_svc: 6. 返回资格评估结果
+deactivate rule_svc
+
+apply_svc -> db: 7. 创建申请记录\n(status: PENDING_REVIEW)
+apply_svc -> db: 8. 创建48小时倒计时\n(sla_deadline)
+
+apply_svc -> notify_svc: 9. 发送申请提交通知
+activate notify_svc
+notify_svc --> member: 10. SMS: 申请已提交
+deactivate notify_svc
+
+apply_svc --> admin: 11. 返回申请单号
+deactivate apply_svc
+
+admin --> member: 12. 显示申请进度
+deactivate admin
+
+' === 长护专员受理 ===
+ltc_staff -> admin: 13. 查看待受理列表
+activate admin
+admin -> apply_svc: 14. GET /ltc/applications?status=PENDING_REVIEW
+apply_svc --> admin: 15. 返回待受理申请列表
+admin --> ltc_staff: 16. 显示申请列表(48h倒计时)
+deactivate admin
+
+ltc_staff -> admin: 17. 受理/驳回申请
+activate admin
+admin -> apply_svc: 18. POST /ltc/applications/{id}/review
+activate apply_svc
+
+alt 受理通过
+  apply_svc -> db: 19. 更新状态为 ACCEPTED\n分配评估机构
+  apply_svc -> notify_svc: 20. 发送受理通过通知
+  notify_svc --> member: 21. SMS: 申请已受理
+else 驳回申请
+  apply_svc -> db: 22. 更新状态为 REJECTED\n记录驳回原因
+  apply_svc -> notify_svc: 23. 发送驳回通知
+  notify_svc --> member: 24. SMS: 申请被驳回
+end
+
+apply_svc --> admin: 25. 返回操作结果
+deactivate apply_svc
+admin --> ltc_staff: 26. 显示操作成功
+deactivate admin
+
+' === 评估机构派单 ===
+assess_admin -> admin: 27. 查看待评估任务
+activate admin
+admin -> apply_svc: 28. GET /ltc/applications?status=ACCEPTED
+apply_svc --> admin: 29. 返回待派单申请
+admin --> assess_admin: 30. 显示待评估任务
+deactivate admin
+
+assess_admin -> admin: 31. 指派评估员
+activate admin
+admin -> apply_svc: 32. POST /ltc/applications/{id}/assign-assessor
+activate apply_svc
+apply_svc -> db: 33. 分配评估员\nstatus: ASSIGNED
+apply_svc -> notify_svc: 34. 发送评估任务通知
+notify_svc --> assessor: 35. SMS: 新评估任务
+apply_svc --> admin: 36. 返回派单成功
+deactivate apply_svc
+admin --> assess_admin: 37. 显示派单成功
+deactivate admin
+
+' === 评估员上门评估 ===
+assessor -> admin: 38. 接受评估任务
+activate admin
+admin -> apply_svc: 39. POST /ltc/applications/{id}/accept
+activate apply_svc
+apply_svc -> db: 40. 更新状态为 IN_PROGRESS
+deactivate apply_svc
+deactivate admin
+
+assessor -> admin: 41. 上门评估并录入ADL评分
+activate admin
+admin -> apply_svc: 42. POST /ltc/applications/{id}/assessment
+activate apply_svc
+apply_svc -> rule_svc: 43. 触发等级评定规则
+activate rule_svc
+rule_svc -> rule_svc: 44. 根据ADL评分\n计算长护等级\n(LTC_LEVEL_RULES)
+rule_svc --> apply_svc: 45. 返回等级评定结果
+deactivate rule_svc
+
+apply_svc -> db: 46. 保存评估结果\nADL分数、等级、评估日期
+apply_svc -> db: 47. 生成护理方案草稿\n(status: DRAFT)
+
+apply_svc -> notify_svc: 48. 发送评估完成通知
+notify_svc --> member: 49. SMS: 评估完成
+apply_svc --> admin: 50. 返回评估结果
+deactivate apply_svc
+admin --> assessor: 51. 显示评估完成
+deactivate admin
+
+note right of rule_svc
+  规则: LTC_LEVEL_RULES
+  ADL >= 50分: 轻度
+  ADL 30-49分: 中度
+  ADL < 30分: 重度
+  需要结合5条硬触发条件
+end note
+
+@enduml

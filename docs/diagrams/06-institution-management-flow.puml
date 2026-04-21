@@ -1,0 +1,298 @@
+@startuml 机构管理与权限控制流程
+
+skinparam maxMessageSize 150
+skinparam BoxPadding 10
+
+title 机构管理与权限控制流程
+
+actor "超级管理员" as super_admin
+actor "城市管理员" as city_admin
+actor "评估机构管理员" as assess_admin
+actor "服务机构管理员" as service_admin
+actor "评估员" as assessor
+actor "照护师" as caregiver
+actor "长护专员管理岗" as ltc_manager
+actor "质控审核员" as reviewer
+participant "管理端" as admin
+participant "机构管理服务" as institution_svc
+participant "用户服务" as user_svc
+participant "角色服务" as role_svc
+participant "权限服务" as permission_svc
+participant "申请服务" as apply_svc
+participant "通知服务" as notify_svc
+participant "质控审核服务" as review_svc
+database "数据库" as db
+
+' === 机构创建 ===
+super_admin -> admin: 1. 创建新机构
+activate admin
+admin -> institution_svc: 2. POST /institutions
+activate institution_svc
+
+institution_svc -> institution_svc: 3. 生成机构标识\n规则: {城市}_{类型}_{区县}_{序号}\n示例: SH_ASSESS_XH_001
+institution_svc -> institution_svc: 4. 验证机构信息\n(名称、地址、联系方式、资质)
+
+institution_svc -> db: 5. 创建机构记录\n(institutionKey, name, type,\naddress, cityCode, status)
+
+institution_svc -> role_svc: 6. 创建机构默认角色
+activate role_svc
+role_svc -> db: 7. 创建机构管理员角色\n(ROLE_LTC_ASSESSMENT_ADMIN\nROLE_LTC_SERVICE_ADMIN)
+role_svc --> institution_svc: 8: 机构角色创建完成
+deactivate role_svc
+
+institution_svc -> notify_svc: 9. 发送机构创建通知
+activate notify_svc
+notify_svc --> city_admin: 10: SMS: 新机构已创建\n请设置管理员
+deactivate notify_svc
+
+institution_svc --> admin: 11. 返回机构创建成功
+deactivate institution_svc
+admin --> super_admin: 12. 显示机构创建成功\n(机构标识、状态)
+deactivate admin
+
+' === 机构管理员账号创建 ===
+city_admin -> admin: 13. 创建机构管理员账号
+activate admin
+admin -> user_svc: 14. POST /users/institution-admin
+activate user_svc
+
+user_svc -> db: 15. 查询机构信息\n(institutionKey, institutionType)
+user_svc -> user_svc: 16. 生成用户标识\n(USER_INSTITUTION_{机构}_{序号})
+user_svc -> db: 17. 创建用户记录\n(username, password,\ninstitutionKey, status)
+
+user_svc -> role_svc: 18. 分配机构管理员角色
+activate role_svc
+role_svc -> db: 19. 创建用户角色关联\n(userId, roleId, institutionKey)
+role_svc -> db: 20. 设置数据权限范围\n(dataScope: INSTITUTION)
+role_svc --> user_svc: 21: 角色分配完成
+deactivate role_svc
+
+user_svc -> notify_svc: 22. 发送账号创建通知
+activate notify_svc
+notify_svc --> assess_admin: 23: SMS: 机构管理员账号已创建\n请登录设置密码
+deactivate notify_svc
+
+user_svc --> admin: 24. 返回账号创建成功
+deactivate user_svc
+admin --> city_admin: 25. 显示账号创建成功\n(用户名、初始密码)
+deactivate admin
+
+' === 机构管理员登录与权限加载 ===
+assess_admin -> admin: 26. 登录系统
+activate admin
+admin -> permission_svc: 27. POST /auth/login
+activate permission_svc
+
+permission_svc -> db: 28. 验证用户凭据\n(username, password)
+permission_svc -> db: 29. 查询用户角色\n(userId, roleId, institutionKey)
+permission_svc -> db: 30. 查询角色权限\n(roleId, permissionCodes)
+permission_svc -> db: 31. 查询数据权限范围\n(dataScope: INSTITUTION)\n(institutionKey: SH_ASSESS_XH_001)
+
+permission_svc -> permission_svc: 32. 生成JWT Token\n(包含userId, roles,\ninstitutionKey, dataScope)
+permission_svc -> permission_svc: 33. 加载用户权限缓存\n(Redis: user:permissions:{userId})
+
+permission_svc --> admin: 34. 返回Token + 用户信息\n(用户名、角色、机构)
+deactivate permission_svc
+admin --> assess_admin: 35. 显示登录成功\n(角色、机构名称)
+deactivate admin
+
+' === 机构管理员查看数据(数据隔离) ===
+assess_admin -> admin: 36. 查看申请列表
+activate admin
+admin -> apply_svc: 37. GET /ltc/applications
+activate apply_svc
+
+apply_svc -> permission_svc: 38. 验证数据权限
+activate permission_svc
+permission_svc -> permission_svc: 39. 从ThreadLocal获取用户信息\n(userId, dataScope, institutionKey)
+permission_svc -> permission_svc: 40. 判断数据权限范围\n(dataScope: INSTITUTION)
+permission_svc -> permission_svc: 41. 生成数据过滤条件\n(institutionKey = 'SH_ASSESS_XH_001')
+permission_svc --> apply_svc: 42. 返回数据过滤条件
+deactivate permission_svc
+
+apply_svc -> db: 43. 查询申请列表\n(WHERE institutionKey = 'SH_ASSESS_XH_001')
+apply_svc -> db: 44. 只返回本机构的数据
+apply_svc --> admin: 45. 返回本机构申请列表
+deactivate apply_svc
+admin --> assess_admin: 46. 显示申请列表\n(仅本机构数据)
+deactivate admin
+
+note right of permission_svc
+  数据权限范围(dataScope):
+  - GLOBAL: 全局数据\n(超级管理员、平台管理员)
+  - INSTITUTION: 本机构数据\n(机构管理员、评估员、照护师)
+  - SELF: 个人数据\n(评估员、照护师)
+
+  数据过滤逻辑:
+  SELECT * FROM applications
+  WHERE
+    CASE dataScope
+      WHEN 'GLOBAL' THEN 1=1
+      WHEN 'INSTITUTION' THEN institutionKey = ?
+      WHEN 'SELF' THEN assessorId = ?
+    END
+end note
+
+' === 评估员账号创建(机构绑定) ===
+assess_admin -> admin: 47. 创建评估员账号
+activate admin
+admin -> user_svc: 48. POST /users/assessor
+activate user_svc
+
+user_svc -> db: 49. 验证管理员权限\n(ROLE_LTC_ASSESSMENT_ADMIN)
+user_svc -> db: 50. 获取管理员所属机构\n(institutionKey: SH_ASSESS_XH_001)
+user_svc -> user_svc: 51. 强制继承机构标识\n(institutionKey: SH_ASSESS_XH_001)
+user_svc -> db: 52. 创建用户记录\n(username, password,\ninstitutionKey, status)
+
+user_svc -> role_svc: 53. 分配评估员角色
+activate role_svc
+role_svc -> db: 54. 创建用户角色关联\n(userId, roleId, institutionKey)
+role_svc -> db: 55. 设置数据权限范围\n(dataScope: SELF)
+role_svc -> db: 56. 验证机构角色约束\n(评估角色只能绑定评估机构)
+role_svc --> user_svc: 57: 角色分配完成
+deactivate role_svc
+
+user_svc -> notify_svc: 58. 发送账号创建通知
+activate notify_svc
+notify_svc --> assessor: 59: SMS: 评估员账号已创建\n请登录设置密码
+deactivate notify_svc
+
+user_svc --> admin: 60. 返回账号创建成功
+deactivate user_svc
+admin --> assess_admin: 61. 显示账号创建成功
+deactivate admin
+
+' === 评估员查看个人数据 ===
+assessor -> admin: 62. 查看我的评估任务
+activate admin
+admin -> apply_svc: 63. GET /ltc/assessment/my-tasks
+activate apply_svc
+
+apply_svc -> permission_svc: 64. 验证数据权限
+activate permission_svc
+permission_svc -> permission_svc: 65. 从ThreadLocal获取用户信息\n(userId, dataScope, institutionKey)
+permission_svc -> permission_svc: 66. 判断数据权限范围\n(dataScope: SELF)
+permission_svc -> permission_svc: 67. 生成数据过滤条件\n(assessorId = {userId})
+permission_svc --> apply_svc: 68. 返回数据过滤条件
+deactivate permission_svc
+
+apply_svc -> db: 69. 查询评估任务\n(WHERE assessorId = {userId})
+apply_svc -> db: 70. 只返回个人数据
+apply_svc --> admin: 71. 返回个人评估任务列表
+deactivate apply_svc
+admin --> assessor: 72. 显示我的评估任务\n(仅个人数据)
+deactivate admin
+
+' === 服务机构管理员创建照护师 ===
+service_admin -> admin: 73. 创建照护师账号
+activate admin
+admin -> user_svc: 74. POST /users/caregiver
+activate user_svc
+
+user_svc -> db: 75. 验证管理员权限\n(ROLE_LTC_SERVICE_ADMIN)
+user_svc -> db: 76. 获取管理员所属机构\n(institutionKey: SH_SERVICE_PD_001)
+user_svc -> user_svc: 77. 强制继承机构标识\n(institutionKey: SH_SERVICE_PD_001)
+user_svc -> db: 78. 创建用户记录\n(username, password,\ninstitutionKey, status)
+
+user_svc -> role_svc: 79. 分配照护师角色
+activate role_svc
+role_svc -> db: 80. 创建用户角色关联\n(userId, roleId, institutionKey)
+role_svc -> db: 81. 设置数据权限范围\n(dataScope: SELF)
+role_svc -> db: 82. 验证机构角色约束\n(照护师角色只能绑定服务机构)
+role_svc --> user_svc: 83: 角色分配完成
+deactivate role_svc
+
+user_svc -> notify_svc: 84. 发送账号创建通知
+activate notify_svc
+notify_svc --> caregiver: 85: SMS: 照护师账号已创建\n请登录设置密码
+deactivate notify_svc
+
+user_svc --> admin: 86. 返回账号创建成功
+deactivate user_svc
+admin --> service_admin: 87. 显示账号创建成功
+deactivate admin
+
+' === 全局管理员查看跨机构数据 ===
+ltc_manager -> admin: 88. 查看全市申请列表
+activate admin
+admin -> apply_svc: 89. GET /ltc/applications?cityCode=SH
+activate apply_svc
+
+apply_svc -> permission_svc: 90. 验证数据权限
+activate permission_svc
+permission_svc -> permission_svc: 91. 从ThreadLocal获取用户信息\n(userId, dataScope)
+permission_svc -> permission_svc: 92. 判断数据权限范围\n(dataScope: GLOBAL)
+permission_svc -> permission_svc: 93. 生成数据过滤条件\n(cityCode = 'SH')
+permission_svc --> apply_svc: 94. 返回数据过滤条件\n(GLOBAL权限)
+deactivate permission_svc
+
+apply_svc -> db: 95. 查询全市申请列表\n(WHERE cityCode = 'SH')
+apply_svc -> db: 96. 返回全市所有机构数据
+apply_svc --> admin: 97. 返回全市申请列表
+deactivate apply_svc
+admin --> ltc_manager: 98. 显示全市申请列表\n(跨机构数据)
+deactivate admin
+
+' === 质控审核员查看全局待审核 ===
+reviewer -> admin: 99. 查看待审核订单
+activate admin
+admin -> review_svc: 100. GET /ltc/review/pending
+activate review_svc
+
+review_svc -> permission_svc: 101. 验证数据权限
+activate permission_svc
+permission_svc -> permission_svc: 102. 从ThreadLocal获取用户信息\n(userId, dataScope)
+permission_svc -> permission_svc: 103. 判断数据权限范围\n(dataScope: GLOBAL)
+permission_svc -> permission_svc: 104. 生成数据过滤条件\n(无过滤，全局数据)
+permission_svc --> review_svc: 105. 返回数据过滤条件\n(GLOBAL权限)
+deactivate permission_svc
+
+review_svc -> db: 106. 查询所有待审核订单\n(无机构过滤)
+review_svc -> db: 107. 返回全局待审核数据
+review_svc --> admin: 108. 返回全局待审核列表
+deactivate review_svc
+admin --> reviewer: 109. 显示全局待审核列表\n(所有机构)
+deactivate admin
+
+' === 角色权限矩阵展示 ===
+super_admin -> admin: 110. 查看角色权限矩阵
+activate admin
+admin -> permission_svc: 111. GET /roles/permissions-matrix
+activate permission_svc
+
+permission_svc -> db: 112. 查询所有角色\n(roles表)
+permission_svc -> db: 113. 查询所有权限\n(permissions表)
+permission_svc -> db: 114. 查询角色权限关联\n(role_permissions表)
+permission_svc -> permission_svc: 115. 生成权限矩阵\n(角色 × 权限)
+permission_svc --> admin: 116. 返回权限矩阵
+deactivate permission_svc
+admin --> super_admin: 117. 显示角色权限矩阵\n(Excel格式导出)
+deactivate admin
+
+note right of db
+  数据库表结构:
+  1. institutions(机构表)
+     - institutionKey(PK)
+     - name, type, address
+     - cityCode, status
+
+  2. users(用户表)
+     - userId(PK)
+     - username, password
+     - institutionKey(FK)
+     - status
+
+  3. roles(角色表)
+     - roleId(PK)
+     - roleCode, roleName
+     - roleLevel(L1/L2/L3/L4)
+
+  4. user_roles(用户角色关联表)
+     - id(PK)
+     - userId(FK)
+     - roleId(FK)
+     - institutionKey(FK)
+     - dataScope(GLOBAL/INSTITUTION/SELF)
+end note
+
+@enduml

@@ -1,0 +1,420 @@
+@startuml 工伤康复业务流程
+
+skinparam maxMessageSize 150
+skinparam BoxPadding 10
+
+title 工伤康复完整业务流程
+
+actor "工伤职工" as worker
+actor "个案经理" as case_manager
+actor "评估专员" as wc_assessor
+actor "康复治疗师" as therapist
+actor "质控审核员" as reviewer
+participant "管理端" as admin
+participant "工伤申请服务" as wc_apply_svc
+participant "工伤评估服务" as wc_assess_svc
+participant "康复计划服务" as wc_plan_svc
+participant "虚拟团队服务" as team_svc
+participant "工伤派单服务" as wc_dispatch_svc
+participant "履约监控服务" as fulfill_svc
+participant "规则引擎" as rule_svc
+participant "通知服务" as notify_svc
+participant "GPS服务" as gps_api
+participant "短信服务" as sms_service
+database "数据库" as db
+
+' === 工伤申请受理 ===
+worker -> admin: 1. 提交工伤康复申请
+activate admin
+admin -> wc_apply_svc: 2. POST /wc/applications
+activate wc_apply_svc
+
+wc_apply_svc -> rule_svc: 3. 触发工伤资格规则
+activate rule_svc
+rule_svc -> db: 4. 查询工伤认定记录\n(工伤证号)
+rule_svc -> rule_svc: 5. 验证工伤状态\n(认定通过+康复期内)
+rule_svc -> rule_svc: 6. 执行病种分类规则\n(9种致伤类型)
+rule_svc --> wc_apply_svc: 7. 返回资格评估结果\n(病种代码、严重程度)
+deactivate rule_svc
+
+wc_apply_svc -> db: 8. 创建工伤申请记录\n(status: PENDING_REVIEW)
+wc_apply_svc -> db: 9. 创建48小时倒计时\n(sla_deadline)
+
+wc_apply_svc -> notify_svc: 10. 发送申请通知
+activate notify_svc
+notify_svc --> worker: 11. SMS: 工伤康复申请已提交
+deactivate notify_svc
+
+wc_apply_svc --> admin: 12. 返回申请单号
+deactivate wc_apply_svc
+admin --> worker: 13. 显示申请进度
+deactivate admin
+
+' === 个案经理受理 ===
+case_manager -> admin: 14. 查看待受理申请
+activate admin
+admin -> wc_apply_svc: 15. GET /wc/applications?status=PENDING_REVIEW
+activate wc_apply_svc
+wc_apply_svc -> rule_svc: 16. 检查48小时SLA
+activate rule_svc
+rule_svc -> rule_svc: 17. 计算剩余时间\n(当前时间 - 申请时间)
+rule_svc -> rule_svc: 18. 超时预警\n(<6小时标红)
+rule_svc --> wc_apply_svc: 19. 返回SLA状态
+deactivate rule_svc
+wc_apply_svc --> admin: 20. 返回待受理申请列表\n(48h倒计时)
+deactivate wc_apply_svc
+admin --> case_manager: 21. 显示待受理申请\n(SLA倒计时)
+deactivate admin
+
+case_manager -> admin: 22. 受理/驳回申请
+activate admin
+admin -> wc_apply_svc: 23. POST /wc/applications/{id}/review
+activate wc_apply_svc
+
+alt 受理通过
+  wc_apply_svc -> db: 24. 更新状态为 ACCEPTED\n分配评估工具
+  wc_apply_svc -> notify_svc: 25. 发送受理通知
+  notify_svc --> worker: 26. SMS: 申请已受理
+else 驳回申请
+  wc_apply_svc -> db: 27. 更新状态为 REJECTED\n记录驳回原因
+  wc_apply_svc -> notify_svc: 28. 发送驳回通知
+  notify_svc --> worker: 29. SMS: 申请被驳回
+end
+
+wc_apply_svc --> admin: 30. 返回受理结果
+deactivate wc_apply_svc
+admin --> case_manager: 31. 显示受理成功
+deactivate admin
+
+' === 评估管理 ===
+case_manager -> admin: 32. 指派评估任务
+activate admin
+admin -> wc_assess_svc: 33. POST /wc/assessment/assign
+activate wc_assess_svc
+
+wc_assess_svc -> rule_svc: 34. 触发评估工具推荐
+activate rule_svc
+rule_svc -> rule_svc: 35. 根据病种代码推荐评估工具\n(WCAT01-WCAT21)
+rule_svc -> rule_svc: 36. 加载工具配置\n(严重程度、专科服务、时间要求)
+rule_svc --> wc_assess_svc: 37. 返回推荐工具清单
+deactivate rule_svc
+
+wc_assess_svc -> db: 38. 创建评估任务\n(status: PENDING)
+wc_assess_svc -> db: 39: 分配评估专员
+
+wc_assess_svc -> notify_svc: 40. 发送评估任务通知
+activate notify_svc
+notify_svc --> wc_assessor: 41. SMS: 新评估任务
+deactivate notify_svc
+
+wc_assess_svc --> admin: 42. 返回评估任务创建成功
+deactivate wc_assess_svc
+admin --> case_manager: 43. 显示评估任务已创建
+deactivate admin
+
+wc_assessor -> admin: 44. 接受评估任务
+activate admin
+admin -> wc_assess_svc: 45. POST /wc/assessment/{id}/accept
+activate wc_assess_svc
+wc_assess_svc -> db: 46. 更新状态为 IN_PROGRESS
+deactivate wc_assess_svc
+deactivate admin
+
+wc_assessor -> admin: 47. 执行评估并录入结果
+activate admin
+admin -> wc_assess_svc: 48. POST /wc/assessment/{id}/result
+activate wc_assess_svc
+
+wc_assess_svc -> rule_svc: 49. 触发严重程度评定
+activate rule_svc
+rule_svc -> rule_svc: 50. 根据评估结果\n评定严重程度\n(HEAVY/MIDDLE/LIGHT/PENDING)
+rule_svc -> rule_svc: 51. 计算康复阶段\n(9个阶段)
+rule_svc --> wc_assess_svc: 52. 返回严重程度+康复阶段
+deactivate rule_svc
+
+wc_assess_svc -> db: 53. 保存评估结果\n(评估数据、严重程度、康复阶段)
+wc_assess_svc -> db: 54: 更新申请状态为 ASSESSED
+
+wc_assess_svc -> notify_svc: 55. 发送评估完成通知
+activate notify_svc
+notify_svc --> case_manager: 56. SMS: 评估完成
+deactivate notify_svc
+
+wc_assess_svc --> admin: 57. 返回评估结果
+deactivate wc_assess_svc
+admin --> wc_assessor: 58. 显示评估完成
+deactivate admin
+
+' === 康复计划制定 ===
+case_manager -> admin: 59. 制定康复计划
+activate admin
+admin -> wc_plan_svc: 60. POST /wc/care-plans
+activate wc_plan_svc
+
+wc_plan_svc -> rule_svc: 61: 触发康复目标推荐
+activate rule_svc
+rule_svc -> rule_svc: 62. 根据病种+严重程度\n推荐康复目标\n(短期/中期/长期)
+rule_svc -> rule_svc: 63. 推荐治疗项目\n(物理治疗/作业治疗等)
+rule_svc --> wc_plan_svc: 64: 返回目标+项目推荐
+deactivate rule_svc
+
+wc_plan_svc -> db: 65: 查询病种路径库\n(9种致伤类型)
+wc_plan_svc -> db: 66: 查询SOP模板库\n(随访/上门)
+wc_plan_svc -> wc_plan_svc: 67: 生成康复计划草案\n(目标、项目、SOP、计费明细)
+
+wc_plan_svc -> team_svc: 68: 智能匹配虚拟团队
+activate team_svc
+team_svc -> db: 69: 查询可用康复治疗师\n(基于技能、地域、负荷)
+team_svc -> team_svc: 70: 计算匹配评分\n(优先级: 技能>专科>负荷)
+team_svc -> db: 71: 生成虚拟团队草案\n(status: DRAFT)
+team_svc --> wc_plan_svc: 72: 返回推荐团队
+deactivate team_svc
+
+wc_plan_svc -> db: 73: 保存康复计划\n(status: DRAFT)
+
+wc_plan_svc --> admin: 74: 返回康复计划ID
+deactivate wc_plan_svc
+admin --> case_manager: 75: 显示康复计划已生成
+deactivate admin
+
+case_manager -> admin: 76: 审核康复计划
+activate admin
+admin -> wc_plan_svc: 77: POST /wc/care-plans/{id}/approve
+activate wc_plan_svc
+
+wc_plan_svc -> db: 78: 更新状态为 APPROVED
+wc_plan_svc -> wc_dispatch_svc: 79: 触发上门派单
+activate wc_dispatch_svc
+wc_dispatch_svc -> db: 80: 根据计划生成上门任务\n(按频率: 每周/每月)
+wc_dispatch_svc -> db: 81: 分配任务给虚拟团队
+wc_dispatch_svc -> notify_svc: 82: 发送任务通知
+activate notify_svc
+notify_svc --> therapist: 83: SMS: 新上门任务
+deactivate notify_svc
+wc_dispatch_svc --> wc_plan_svc: 84: 上门任务已创建
+deactivate wc_dispatch_svc
+
+wc_plan_svc -> notify_svc: 85: 发送计划审核通知
+activate notify_svc
+notify_svc --> worker: 86: SMS: 康复计划已确认
+deactivate notify_svc
+
+wc_plan_svc --> admin: 87: 返回审核成功
+deactivate wc_plan_svc
+admin --> case_manager: 88: 显示审核成功
+deactivate admin
+
+' === 虚拟团队组建 ===
+case_manager -> admin: 89: 组建虚拟团队
+activate admin
+admin -> team_svc: 90: POST /wc/virtual-teams/{id}/activate
+activate team_svc
+team_svc -> db: 91: 更新团队状态为 ACTIVE\n锁定团队成员
+team_svc -> db: 92: 创建团队成员角色\n(主治/副治/专科)
+team_svc -> notify_svc: 93: 发送团队组建通知
+activate notify_svc
+notify_svc --> therapist: 94: SMS: 加入虚拟团队
+deactivate notify_svc
+team_svc --> admin: 95: 返回组建成功
+deactivate team_svc
+admin --> case_manager: 96: 显示组建成功
+deactivate admin
+
+' === 上门派单管理 ===
+case_manager -> admin: 97: 查看待派单任务
+activate admin
+admin -> wc_dispatch_svc: 98: GET /wc/dispatch?status=PENDING
+activate wc_dispatch_svc
+wc_dispatch_svc -> db: 99: 查询待派单上门任务
+wc_dispatch_svc -> fulfill_svc: 100: 查询履约容量
+activate fulfill_svc
+fulfill_svc -> db: 101: 查询治疗师工作负荷\n(已分配任务数)
+fulfill_svc -> fulfill_svc: 102: 计算剩余容量\n(最大负荷 - 已分配)
+fulfill_svc --> wc_dispatch_svc: 103: 返回容量分析
+deactivate fulfill_svc
+wc_dispatch_svc --> admin: 104: 返回待派单任务\n(含容量提示)
+deactivate wc_dispatch_svc
+admin --> case_manager: 105: 显示待派单任务
+deactivate admin
+
+case_manager -> admin: 106: 手动派单/批量派单
+activate admin
+admin -> wc_dispatch_svc: 107: POST /wc/dispatch/assign
+activate wc_dispatch_svc
+wc_dispatch_svc -> db: 108: 分配任务给治疗师\n(status: ASSIGNED)
+wc_dispatch_svc -> notify_svc: 109: 发送派单通知
+activate notify_svc
+notify_svc --> therapist: 110: SMS: 上门任务已分配
+deactivate notify_svc
+wc_dispatch_svc --> admin: 111: 返回派单成功
+deactivate wc_dispatch_svc
+admin --> case_manager: 112: 显示派单成功
+deactivate admin
+
+' === 康复治疗执行 ===
+therapist -> admin: 113: 接受任务
+activate admin
+admin -> wc_dispatch_svc: 114: POST /wc/dispatch/{id}/accept
+activate wc_dispatch_svc
+wc_dispatch_svc -> db: 115: 更新状态为 ACCEPTED\n锁定任务
+deactivate wc_dispatch_svc
+deactivate admin
+
+therapist -> admin: 116: GPS签到
+activate admin
+admin -> fulfill_svc: 117: POST /wc/fulfillment/check-in
+activate fulfill_svc
+fulfill_svc -> gps_api: 118: 获取GPS坐标
+activate gps_api
+gps_api --> fulfill_svc: 119: 返回经纬度
+deactivate gps_api
+fulfill_svc -> fulfill_svc: 120: 验证位置精度
+fulfill_svc -> db: 121: 记录签到信息\n(时间、位置、照片)
+fulfill_svc -> db: 122: 更新任务状态为 IN_PROGRESS
+fulfill_svc --> admin: 123: 返回签到成功
+deactivate fulfill_svc
+admin --> therapist: 124: 显示签到成功\n开始治疗
+deactivate admin
+
+therapist -> admin: 125: 执行康复治疗
+activate admin
+admin -> fulfill_svc: 126: POST /wc/fulfillment/treatment
+activate fulfill_svc
+fulfill_svc -> db: 127: 加载SOP步骤\n(康复SOP模板)
+fulfill_svc -> db: 128: 记录治疗执行\n(勾选SOP步骤、治疗数据)
+fulfill_svc -> rule_svc: 129: 触发康复进度评估
+activate rule_svc
+rule_svc -> rule_svc: 130: 评估康复阶段变化\n(9阶段进度)
+rule_svc -> rule_svc: 131: 检测风险事件\n(功能退化/并发症)
+rule_svc -> notify_svc: 132: 发现风险发送告警
+activate notify_svc
+notify_svc --> case_manager: 133: SMS: 康复风险告警
+deactivate notify_svc
+rule_svc --> fulfill_svc: 134: 返回康复进度评估
+deactivate rule_svc
+fulfill_svc --> admin: 135: 返回治疗记录
+deactivate fulfill_svc
+admin --> therapist: 136: 显示治疗记录完成
+deactivate admin
+
+therapist -> admin: 137: GPS签退
+activate admin
+admin -> fulfill_svc: 138: POST /wc/fulfillment/check-out
+activate fulfill_svc
+fulfill_svc -> gps_api: 139: 获取GPS坐标
+activate gps_api
+gps_api --> fulfill_svc: 140: 返回经纬度
+deactivate gps_api
+fulfill_svc -> db: 141: 记录签退信息\n(时间、位置、服务时长)
+fulfill_svc -> db: 142: 更新任务状态为 PENDING_REVIEW
+fulfill_svc -> db: 143: 上传治疗证据\n(照片、录音、GPS轨迹)
+fulfill_svc --> admin: 144: 返回签退成功
+deactivate fulfill_svc
+admin --> therapist: 145: 显示签退成功\n等待质控审核
+deactivate admin
+
+' === 履约监控 ===
+case_manager -> admin: 146: 查看履约监控
+activate admin
+admin -> fulfill_svc: 147: GET /wc/fulfillment/monitoring
+activate fulfill_svc
+fulfill_svc -> db: 148: 查询进行中的任务
+fulfill_svc -> rule_svc: 149: 触发履约风险评估
+activate rule_svc
+rule_svc -> rule_svc: 150: 检查超时任务\n(超过计划时长)
+rule_svc -> rule_svc: 151: 检查缺失证据\n(照片/录音不完整)
+rule_svc -> rule_svc: 152: 检查SOP完成度\n(必选步骤未完成)
+rule_svc -> rule_svc: 153: 计算履约风险等级\n(高/中/低)
+rule_svc --> fulfill_svc: 154: 返回风险任务列表
+deactivate rule_svc
+fulfill_svc --> admin: 155: 返回履约监控面板\n(任务状态、风险提示)
+deactivate fulfill_svc
+admin --> case_manager: 156: 显示履约监控\n(风险标红)
+deactivate admin
+
+case_manager -> admin: 157: 处理风险事件
+activate admin
+admin -> fulfill_svc: 158: POST /wc/fulfillment/risk-event
+activate fulfill_svc
+fulfill_svc -> db: 159: 记录风险事件\n(类型、严重程度、处理措施)
+fulfill_svc -> notify_svc: 160: 发送风险处理通知
+activate notify_svc
+notify_svc --> therapist: 161: SMS: 风险事件已处理
+deactivate notify_svc
+fulfill_svc --> admin: 162: 返回风险处理成功
+deactivate fulfill_svc
+admin --> case_manager: 163: 显示风险处理成功
+deactivate admin
+
+' === 质控审核 ===
+reviewer -> admin: 164: 查看待审核任务
+activate admin
+admin -> fulfill_svc: 165: GET /wc/review/pending
+activate fulfill_svc
+fulfill_svc -> db: 166: 查询状态为 PENDING_REVIEW 的任务
+fulfill_svc -> rule_svc: 167: 触发质控规则检查
+activate rule_svc
+rule_svc -> rule_svc: 168: 执行工伤质控规则\n(GPS/照片/SOP/治疗数据)
+rule_svc --> fulfill_svc: 169: 返回质控检测结果
+deactivate rule_svc
+fulfill_svc --> admin: 170: 返回待审核列表\n(含质控提示)
+deactivate fulfill_svc
+admin --> reviewer: 171: 显示待审核任务
+deactivate admin
+
+reviewer -> admin: 172: 审核通过
+activate admin
+admin -> fulfill_svc: 173: POST /wc/review/{id}/approve
+activate fulfill_svc
+fulfill_svc -> db: 174: 更新任务状态为 COMPLETED\n记录审核人、审核时间
+fulfill_svc -> notify_svc: 175: 发送审核通过通知
+activate notify_svc
+notify_svc --> therapist: 176: SMS: 任务审核通过
+notify_svc --> worker: 177: SMS: 康复治疗已完成
+deactivate notify_svc
+fulfill_svc --> admin: 178: 返回审核通过
+deactivate fulfill_svc
+admin --> reviewer: 179: 显示审核通过
+deactivate admin
+
+' === KPI看板 ===
+case_manager -> admin: 180: 查看KPI看板
+activate admin
+admin -> wc_plan_svc: 181: GET /wc/kpi/dashboard
+activate wc_plan_svc
+wc_plan_svc -> db: 182: 聚合KPI数据\n(入组效率、随访执行、上门履约、风险闭环)
+wc_plan_svc -> rule_svc: 183: 触发KPI规则计算
+activate rule_svc
+rule_svc -> rule_svc: 184: 执行10项KPI计算\n(入组48h率、评估完成率等)
+rule_svc -> rule_svc: 185: 计算趋势对比\n(环比、同比)
+rule_svc --> wc_plan_svc: 186: 返回KPI指标+趋势
+deactivate rule_svc
+wc_plan_svc --> admin: 187: 返回KPI看板数据\n(指标、趋势、图表)
+deactivate wc_plan_svc
+admin --> case_manager: 188: 显示KPI看板\n(四大分组、趋势图表)
+deactivate admin
+
+note right of rule_svc
+  工伤病种分类:
+  - TBI: 创伤性脑损伤
+  - PVS: 持续植物状态
+  - SCI: 脊髓损伤
+  - PNI: 周围神经损伤
+  - FRACTURE: 骨折
+  - AMPUTATION: 截肢
+  - HAND: 手外伤
+  - JOINT_SOFT_TISSUE: 关节软组织伤
+  - BURN: 烧伤
+
+  严重程度:
+  - HEAVY: 重度
+  - MIDDLE: 中度
+  - LIGHT: 轻度
+  - PENDING: 待评估
+
+  康复阶段(9个):
+  急性期 → 早期恢复 → 中期恢复 → 后期恢复 →
+  功能维持 → 社区康复 → 职业康复 → 回归社会 → 随访维持
+end note
+
+@enduml

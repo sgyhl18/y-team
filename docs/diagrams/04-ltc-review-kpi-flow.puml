@@ -1,0 +1,275 @@
+@startuml 质控审核与KPI结算流程
+
+skinparam maxMessageSize 150
+skinparam BoxPadding 10
+
+title 质控审核与KPI结算流程
+
+actor "质控审核员" as reviewer
+actor "长护专员管理岗" as ltc_manager
+actor "照护师" as caregiver
+actor "参保人" as member
+participant "管理端" as admin
+participant "履约监控服务" as fulfill_svc
+participant "质控审核服务" as review_svc
+participant "规则引擎" as rule_svc
+participant "KPI结算服务" as kpi_svc
+participant "通知服务" as notify_svc
+database "数据库" as db
+
+' === 质控审核 ===
+reviewer -> admin: 1. 查看待审核订单
+activate admin
+admin -> review_svc: 2. GET /ltc/review/pending
+activate review_svc
+review_svc -> db: 3. 查询状态为 PENDING_REVIEW 的订单
+review_svc -> fulfill_svc: 4. 获取履约详情
+activate fulfill_svc
+fulfill_svc -> db: 5. 查询服务记录\n(签到签退、SOP执行、证据)
+fulfill_svc --> review_svc: 6. 返回履约详情
+deactivate fulfill_svc
+review_svc -> rule_svc: 7. 触发质控规则检查
+activate rule_svc
+rule_svc -> rule_svc: 8. 执行5种质控规则\n(GPS精度/照片/录音/SOP/体征)
+rule_svc --> review_svc: 9. 返回质控检测结果\n(通过/警告/失败)
+deactivate rule_svc
+review_svc --> admin: 10. 返回待审核列表\n(含质控检测结果)
+deactivate review_svc
+admin --> reviewer: 11. 显示待审核订单\n(质控提示)
+deactivate admin
+
+reviewer -> admin: 12. 查看订单详情和证据
+activate admin
+admin -> review_svc: 13. GET /ltc/review/{orderId}/detail
+activate review_svc
+review_svc -> fulfill_svc: 14. 获取完整履约数据
+activate fulfill_svc
+fulfill_svc -> db: 15. 查询服务记录\n(签到签退、SOP步骤、证据)
+fulfill_svc -> db: 16. 查询服务时长\n(签退时间 - 签到时间)
+fulfill_svc -> db: 17. 查询GPS轨迹\n(签到/签退位置精度)
+fulfill_svc -> db: 18. 查询证据文件\n(照片、录音、附件)
+fulfill_svc --> review_svc: 19. 返回完整履约数据
+deactivate fulfill_svc
+review_svc -> review_svc: 20. 计算服务时长合规性\n(>=计划时长的80%)
+review_svc -> review_svc: 21. 验证GPS精度\n(签到/签退位置偏差<50m)
+review_svc -> review_svc: 22. 验证SOP完成度\n(必选步骤100%完成)
+review_svc -> review_svc: 23. 验证证据完整性\n(照片/录音齐全)
+review_svc --> admin: 24. 返回订单详情+合规性分析
+deactivate review_svc
+admin --> reviewer: 25. 显示订单详情\n(证据面板、合规性提示)
+deactivate admin
+
+alt 质控通过
+  reviewer -> admin: 26. 审核通过
+  activate admin
+  admin -> review_svc: 27. POST /ltc/review/{orderId}/approve
+  activate review_svc
+  review_svc -> db: 28. 更新订单状态为 COMPLETED\n记录审核人、审核时间
+  review_svc -> kpi_svc: 29. 触发KPI计算
+  activate kpi_svc
+  kpi_svc -> db: 30. 加载照护师KPI基础分\n(基础100分)
+  kpi_svc -> rule_svc: 31. 触发KPI扣分规则
+  activate rule_svc
+  rule_svc -> rule_svc: 32. 执行KPI扣分规则\n(超时-10/投诉-20/资料缺失-5)
+  rule_svc -> rule_svc: 33. 执行KPI加分规则\n(锦旗+10/表扬+5)
+  rule_svc --> kpi_svc: 34. 返回KPI计算结果
+  deactivate rule_svc
+  kpi_svc -> db: 35. 保存KPI记录\n(总分、扣分项、加分项)
+  kpi_svc -> db: 36. 计算服务费用\n(按服务项目+时长)
+  kpi_svc -> db: 37. 创建结算记录\n(status: PENDING_SETTLEMENT)
+  kpi_svc --> review_svc: 38. KPI计算完成
+  deactivate kpi_svc
+  review_svc -> notify_svc: 39. 发送审核通过通知
+  activate notify_svc
+  notify_svc --> caregiver: 40. SMS: 订单审核通过
+  notify_svc --> member: 41. SMS: 服务已完成
+  deactivate notify_svc
+  review_svc --> admin: 42. 返回审核通过
+  deactivate review_svc
+  admin --> reviewer: 43. 显示审核通过
+  deactivate admin
+
+else 质控不通过 - 要求补充
+  reviewer -> admin: 44. 要求补充材料
+  activate admin
+  admin -> review_svc: 45. POST /ltc/review/{orderId}/request-supplement
+  activate review_svc
+  review_svc -> db: 46. 更新状态为 PENDING_SUPPLEMENT\n设置补充时限\n(默认24小时)
+  review_svc -> notify_svc: 47. 发送补充通知
+  activate notify_svc
+  notify_svc --> caregiver: 48. SMS: 需补充材料\n(时限: 24小时)
+  deactivate notify_svc
+  review_svc --> admin: 49. 返回要求补充成功
+  deactivate review_svc
+  admin --> reviewer: 50. 显示要求补充成功
+  deactivate admin
+
+else 质控不通过 - 驳回
+  reviewer -> admin: 51. 审核驳回
+  activate admin
+  admin -> review_svc: 52. POST /ltc/review/{orderId}/reject
+  activate review_svc
+  review_svc -> db: 53. 更新状态为 REJECTED\n记录驳回原因
+  review_svc -> kpi_svc: 54. 触发KPI扣分
+  activate kpi_svc
+  kpi_svc -> rule_svc: 55. 执行驳回扣分规则\n(单次-10分)
+  rule_svc --> kpi_svc: 56. 返回扣分结果
+  kpi_svc -> db: 57. 更新照护师KPI\n(总分-10)
+  kpi_svc -> db: 58. 冻结服务费用\n(status: FROZEN)
+  kpi_svc --> review_svc: 59. KPI扣分完成
+  deactivate kpi_svc
+  review_svc -> notify_svc: 60. 发送驳回通知
+  activate notify_svc
+  notify_svc --> caregiver: 61. SMS: 订单被驳回\n(KPI-10分)
+  notify_svc --> ltc_manager: 62. SMS: 订单被驳回\n需跟进处理
+  deactivate notify_svc
+  review_svc --> admin: 63. 返回驳回成功
+  deactivate review_svc
+  admin --> reviewer: 64. 显示驳回成功
+  deactivate admin
+end
+
+' === 照护师补充材料 ===
+caregiver -> admin: 65. 查看需补充订单
+activate admin
+admin -> review_svc: 66. GET /ltc/review/supplement-needed
+activate review_svc
+review_svc -> db: 67. 查询状态为 PENDING_SUPPLEMENT 的订单
+review_svc -> review_svc: 68. 检查补充时限\n(超过24小时自动驳回)
+review_svc --> admin: 69. 返回需补充订单列表\n(含剩余时限)
+deactivate review_svc
+admin --> caregiver: 70. 显示需补充订单\n(倒计时)
+deactivate admin
+
+caregiver -> admin: 71. 上传补充材料
+activate admin
+admin -> review_svc: 72. POST /ltc/review/{orderId}/supplement
+activate review_svc
+review_svc -> db: 73. 上传补充证据\n(照片、录音、说明)
+review_svc -> db: 74. 更新状态为 PENDING_REVIEW\n重新提交审核
+review_svc -> notify_svc: 75. 发送重新审核通知
+activate notify_svc
+notify_svc --> reviewer: 76. SMS: 新补充待审核
+deactivate notify_svc
+review_svc --> admin: 77. 返回补充成功
+deactivate review_svc
+admin --> caregiver: 78. 显示补充成功\n等待重新审核
+deactivate admin
+
+' === KPI申诉 ===
+caregiver -> admin: 79. 查看KPI历史
+activate admin
+admin -> kpi_svc: 80. GET /ltc/kpi/history
+activate kpi_svc
+kpi_svc -> db: 81. 查询KPI记录\n(总分、扣分项、加分项)
+kpi_svc -> db: 82: 关联订单信息
+kpi_svc --> admin: 83. 返回KPI历史
+deactivate kpi_svc
+admin --> caregiver: 84. 显示KPI历史\n(得分、申诉状态)
+deactivate admin
+
+caregiver -> admin: 85. 发起KPI申诉
+activate admin
+admin -> kpi_svc: 86. POST /ltc/kpi/{id}/appeal
+activate kpi_svc
+kpi_svc -> db: 87. 创建申诉记录\n(status: PENDING_REVIEW)
+kpi_svc -> notify_svc: 88. 发送申诉通知
+activate notify_svc
+notify_svc --> ltc_manager: 89. SMS: 新KPI申诉待处理
+deactivate notify_svc
+kpi_svc --> admin: 90. 返回申诉成功
+deactivate kpi_svc
+admin --> caregiver: 91. 显示申诉成功\n等待管理岗审核
+deactivate admin
+
+ltc_manager -> admin: 92. 审核KPI申诉
+activate admin
+admin -> kpi_svc: 93. POST /ltc/kpi/appeal/{id}/review
+activate kpi_svc
+
+alt 申诉成功
+  kpi_svc -> db: 94. 更新申诉状态为 APPROVED\n恢复KPI分数
+  kpi_svc -> db: 95. 解冻服务费用\n(status: SETTLED)
+  kpi_svc -> notify_svc: 96. 发送申诉成功通知
+  activate notify_svc
+  notify_svc --> caregiver: 97. SMS: 申诉成功\nKPI已恢复
+  deactivate notify_svc
+else 申诉失败
+  kpi_svc -> db: 98. 更新申诉状态为 REJECTED\n维持原KPI分数
+  kpi_svc -> notify_svc: 99. 发送申诉失败通知
+  activate notify_svc
+  notify_svc --> caregiver: 100. SMS: 申诉失败\n维持原判
+  deactivate notify_svc
+end
+
+kpi_svc --> admin: 101. 返回审核结果
+deactivate kpi_svc
+admin --> ltc_manager: 102. 显示审核结果
+deactivate admin
+
+' === 月度结算 ===
+ltc_manager -> admin: 103. 查看待结算批次
+activate admin
+admin -> kpi_svc: 104. GET /ltc/kpi/settlement-batches?status=PENDING
+activate kpi_svc
+kpi_svc -> db: 105. 查询待结算批次\n(按月度聚合)
+kpi_svc -> db: 106. 计算批次总额\n(服务费总额 - 冻结金额)
+kpi_svc --> admin: 107. 返回待结算批次列表
+deactivate kpi_svc
+admin --> ltc_manager: 108. 显示待结算批次\n(总额、冻结金额)
+deactivate admin
+
+ltc_manager -> admin: 109. 创建结算批次
+activate admin
+admin -> kpi_svc: 110. POST /ltc/kpi/settlement-batches
+activate kpi_svc
+kpi_svc -> db: 111. 聚合月度结算记录\n(按服务机构)
+kpi_svc -> db: 112: 计算应发金额\n(服务费总额 - 冻结金额)
+kpi_svc -> db: 113: 创建结算批次\n(status: PENDING_PAYMENT)
+kpi_svc -> notify_svc: 114. 发送结算通知
+activate notify_svc
+notify_svc --> caregiver: 115. SMS: 月度结算已完成\n请核对金额
+deactivate notify_svc
+kpi_svc --> admin: 116. 返回结算批次创建成功
+deactivate kpi_svc
+admin --> ltc_manager: 117. 显示结算批次创建成功
+deactivate admin
+
+ltc_manager -> admin: 118. 确认支付
+activate admin
+admin -> kpi_svc: 119. POST /ltc/kpi/settlement-batches/{id}/pay
+activate kpi_svc
+kpi_svc -> db: 120. 更新批次状态为 PAID\n记录支付时间
+kpi_svc -> db: 121. 更新结算记录状态为 SETTLED
+kpi_svc -> notify_svc: 122. 发送支付成功通知
+activate notify_svc
+notify_svc --> caregiver: 123. SMS: 结算已支付\n金额已到账
+deactivate notify_svc
+kpi_svc --> admin: 124. 返回支付成功
+deactivate kpi_svc
+admin --> ltc_manager: 125. 显示支付成功
+deactivate admin
+
+note right of rule_svc
+  5种质控规则:
+  1. GPS精度规则\n(签到/签退位置偏差<50m)
+  2. 照片完整性\n(服务前后照片齐全)
+  3. 录音完整性\n(关键步骤有录音)
+  4. SOP完成度\n(必选步骤100%完成)
+  5. 体征合理性\n(血压/血糖在正常范围)
+end note
+
+note right of kpi_svc
+  KPI计算规则:
+  基础分: 100分
+  扣分项:
+  - 超时: -10分/次
+  - 投诉: -20分/次
+  - 资料缺失: -5分/次
+  - 驳回: -10分/次
+  加分项:
+  - 锦旗: +10分/次
+  - 表扬: +5分/次
+end note
+
+@enduml

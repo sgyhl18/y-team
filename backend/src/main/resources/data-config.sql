@@ -1,0 +1,21 @@
+-- ============================================================
+-- data-config.sql
+--
+-- Purpose: Configuration seed that MUST be present in all environments
+-- (dev, h2, prod). Currently EMPTY - all configuration seed lives
+-- directly in Flyway migrations (db/migration/V*.sql).
+--
+-- Future use cases:
+--   - Real city parameters that came from production
+--   - Vendor-provided reference data
+--   - Compliance-mandated baseline records
+--
+-- Rules:
+--   - MUST be idempotent (use INSERT ... WHERE NOT EXISTS or MERGE)
+--   - MUST NOT contain persona demo data (those go to data-demo.sql)
+--   - MUST be reviewable for production deployment
+--
+-- See Backlog/migration-seed-policy.md for details.
+-- ============================================================
+
+SELECT 1;

@@ -1,0 +1,30 @@
+{
+  "name": "copy-of-copy-of-copy-of-hgi-health-archive【v2.1原始-杨浦+王大妈】",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:shanghai": "vite --mode shanghai",
+    "dev:beijing": "vite --mode beijing --port 3001",
+    "dev:yiyang": "vite --mode yiyang --port 3002",
+    "build": "vite build",
+    "build:shanghai": "vite build --mode shanghai",
+    "build:beijing": "vite build --mode beijing",
+    "build:yiyang": "vite build --mode yiyang",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "framer-motion": "^12.34.3",
+    "lucide-react": "^0.563.0",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "recharts": "^3.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "~5.8.2",
+    "vite": "^6.2.0"
+  }
+}

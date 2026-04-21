@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: hgi-health-archive
+  profiles:
+    active: dev
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+
+server:
+  port: 8080
+  servlet:
+    context-path: /api/v1
+
+management:
+  endpoints:
+    web:
+      base-path: /actuator
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: alpha
+
+logging:
+  level:
+    com.hgi: INFO
+    org.springframework.security: INFO
+
+hgi:
+  rule-engine:
+    mode: remote
+    base-url: ${HGI_RULE_ENGINE_BASE_URL:http://RULE-ENGINE-SERVICE-HOST:8090}
+    api-key: ${HGI_RULE_ENGINE_API_KEY:REPLACE_WITH_TRUSTED_ZONE_API_KEY}
+    connect-timeout-ms: ${HGI_RULE_ENGINE_CONNECT_TIMEOUT_MS:2000}
+    read-timeout-ms: ${HGI_RULE_ENGINE_READ_TIMEOUT_MS:10000}

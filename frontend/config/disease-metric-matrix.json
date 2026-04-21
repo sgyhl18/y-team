@@ -1,0 +1,87 @@
+{
+  "_meta": {
+    "name": "Disease → Default Metric Matrix",
+    "decision": "brainstorm-decisions.md D-17",
+    "rule_source": "09-disease-queue.md (7 DiseaseCodes, V26 migration)",
+    "policy": "按 diseaseCode 定义默认展示指标集;未匹配时按 mainLayer 兜底",
+    "updated_at": "2026-04-14",
+    "how_to_use": "前端 HealthTab/ResidentProfile 按居民 primary diseaseCode 取对应 metric key 数组渲染"
+  },
+  "by_disease_code": {
+    "HTN_G3_comp": {
+      "name": "高血压3级(含并发症)",
+      "default_metrics": ["blood_pressure", "heart_rate", "weight", "medication_pdc", "kidney_function"],
+      "alert_priority": ["blood_pressure"],
+      "hide_metrics": ["blood_glucose_hba1c"]
+    },
+    "DM_comp": {
+      "name": "糖尿病(含并发症)",
+      "default_metrics": ["blood_glucose", "hba1c", "weight", "foot_exam", "eye_exam", "medication_pdc"],
+      "alert_priority": ["blood_glucose", "hba1c"],
+      "hide_metrics": []
+    },
+    "CHD_PCI_post": {
+      "name": "冠心病/PCI术后",
+      "default_metrics": ["blood_pressure", "heart_rate", "ldl_c", "medication_pdc", "exercise_capacity"],
+      "alert_priority": ["heart_rate", "ldl_c"],
+      "hide_metrics": []
+    },
+    "COPD": {
+      "name": "慢阻肺",
+      "default_metrics": ["spo2", "breath_frequency", "fev1", "exacerbation_history", "medication_pdc"],
+      "alert_priority": ["spo2", "breath_frequency"],
+      "hide_metrics": ["blood_pressure"]
+    },
+    "STROKE_rehab": {
+      "name": "脑卒中康复期",
+      "default_metrics": ["blood_pressure", "adl_barthel", "rehab_progress", "medication_pdc", "swallow_assessment"],
+      "alert_priority": ["blood_pressure", "adl_barthel"],
+      "hide_metrics": []
+    },
+    "HEALTHY_ADULT": {
+      "name": "健康成年人管理",
+      "default_metrics": ["blood_pressure", "weight", "bmi", "steps", "sleep_hours"],
+      "alert_priority": [],
+      "hide_metrics": []
+    },
+    "CHILDREN": {
+      "name": "儿童健康管理",
+      "default_metrics": ["height", "weight", "bmi", "vision", "dental", "vaccine_progress"],
+      "alert_priority": [],
+      "hide_metrics": ["blood_pressure"]
+    }
+  },
+  "by_main_layer_fallback": {
+    "_note": "当居民没有匹配的 diseaseCode 时按 mainLayer 兜底",
+    "L0": {
+      "name": "无病 / 健康",
+      "default_metrics": ["blood_pressure", "weight", "steps"],
+      "alert_priority": []
+    },
+    "L1": {
+      "name": "亚健康 / 风险因素",
+      "default_metrics": ["blood_pressure", "weight", "lipids", "steps"],
+      "alert_priority": ["blood_pressure"]
+    },
+    "L2": {
+      "name": "慢病早期",
+      "default_metrics": ["blood_pressure", "blood_glucose", "weight", "medication_pdc"],
+      "alert_priority": ["blood_pressure", "blood_glucose"]
+    },
+    "L3": {
+      "name": "慢病管理",
+      "default_metrics": ["blood_pressure", "blood_glucose", "hba1c", "medication_pdc", "followup_adherence"],
+      "alert_priority": ["blood_pressure", "blood_glucose", "medication_pdc"]
+    },
+    "L4": {
+      "name": "并发症/功能受损",
+      "default_metrics": ["blood_pressure", "medication_pdc", "adl_barthel", "complication_check"],
+      "alert_priority": ["adl_barthel", "medication_pdc"]
+    },
+    "L5": {
+      "name": "重度功能障碍(长护对象)",
+      "default_metrics": ["adl_barthel", "care_plan_progress", "incident_count", "feeding_status"],
+      "alert_priority": ["incident_count", "feeding_status"]
+    }
+  }
+}
